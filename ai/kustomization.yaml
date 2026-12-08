@@ -23,17 +23,17 @@ resources:
 images:
   - name: planespotter-api
     newName: harbor.apps.lab.dreamfold.dev/planespotter/api-server
-    digest: sha256:8bfa8928c0c2f3fbb53791957bbad7e3b6e1e2b2ddb9cff94795bcf5f25462fc
+    digest: sha256:a722141337f3736dca4ee35c51842fb048b0fb756132bc91e6aa73945b7e8c69
   - name: planespotter-frontend
     newName: harbor.apps.lab.dreamfold.dev/planespotter/frontend
-    digest: sha256:152f41bc2f2a0b03850f41665b527fabecd3af20a34ea84fad926b172bf7f972
+    digest: sha256:d5ce50fb65e2becc3e8f65798e426aa8fe1cf0b906d5393a29b46052c4ab4dde
   - name: planespotter-adsb-sync
     newName: harbor.apps.lab.dreamfold.dev/planespotter/adsb-sync
-    digest: sha256:d7b17cfa6b28cd15f3efb524b35ad28dfa1e58e7a8235735a98d5c8d5b2386f3
+    digest: sha256:c7e0693ebc965f8ff4d723cdcdf9f1630182a7df3d2d8192034bded60e8618d2
   # Postgres with the aircraft data and its import script; here only the seed job runs it.
   - name: planespotter-db
     newName: harbor.apps.lab.dreamfold.dev/planespotter/db-install
-    digest: sha256:406fbc688311b3a763b56af5b1a002196c024d9b8676498b03fe8193c56cbefa
+    digest: sha256:83ace6a8369d03bf4401059140709de4a9c549d3134218dcb19d3381af77cabd
 patches:
   - path: services.yaml
     target: {kind: ConfigMap, name: api-server-config}

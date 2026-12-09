@@ -110,7 +110,7 @@ spec:
   tier: application
   priority: 10
   ingress:
-    - name: api-server-to-adsb-sync
+    - name: adsb-sync-from-api-server
       action: Allow
       appliedTo:
         - podSelector:
@@ -123,7 +123,7 @@ spec:
       ports:
         - protocol: TCP
           port: 9090
-    - name: api-server-to-frontend
+    - name: frontend-from-api-server
       action: Allow
       appliedTo:
         - podSelector:

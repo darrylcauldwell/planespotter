@@ -1,12 +1,14 @@
-# Fluent Bit on every cluster in this namespace with the label, from the VKS
-# add-on: it sends the cluster's container logs, kubelet and containerd journal
-# and auth log to the lab's VCF Operations for Logs as syslog over TLS, under
-# the cluster's name, as the lab's build does for its shared-services cluster.
-# Its values are the AddonConfig below, made before the install (sync waves 1
-# and 2) and named by the install's addonConfigNameTemplate, so its first
-# render has them. The release is the one the shared-services cluster runs,
-# and is pinned, since a ClusterAddon does not move to a newer release by
-# itself.
+# Fluent Bit on planespotter-01, from the VKS add-on: it sends the cluster's
+# container logs, kubelet and containerd journal and auth log to the lab's VCF
+# Operations for Logs as syslog over TLS, under the cluster's name, as the
+# lab's build does for its shared-services cluster. Its values are the
+# AddonConfig below, made before the install (sync waves 1 and 2) and named by
+# the install's addonConfigNameTemplate, so its first render has them. The
+# Supervisor refuses a fixed template on an install that selects by a label
+# many clusters could carry, so it selects the one cluster by name, and its
+# values name that cluster. The release is the one the shared-services cluster
+# runs, and is pinned, since a ClusterAddon does not move to a newer release
+# by itself.
 apiVersion: addons.kubernetes.vmware.com/v1alpha1
 kind: AddonConfig
 metadata:
@@ -79,4 +81,4 @@ spec:
   clusters:
     - selector:
         matchLabels:
-          addons.kubernetes.vmware.com/fluent-bit: enabled
+          cluster.x-k8s.io/cluster-name: planespotter-01

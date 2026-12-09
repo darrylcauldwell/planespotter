@@ -178,7 +178,7 @@ pull request that Kargo opens (`promotion/`). See [ai/README.md](../ai/README.md
 - OpenSky API uses anonymous access (rate-limited)
 - Database credentials via environment variables
 - On VCF:
-  - HTTPS through Avi, with a certificate cert-manager issues from the lab's CA
+  - HTTPS through Avi, with a certificate from the lab's CA, which the lab writes into the frontend's TLS Secret
   - The database over TLS, verified against DSM's CA, as the app's own user rather than DSM's admin
   - The database password from the Secret Store, through External Secrets; none is in Git
   - The namespace's network policy in three layers: vDefend guardrails that NSX pushes into the cluster, the app's own Antrea rules (`ai/antrea-policy.yaml`), and a default deny (`ai/default-deny/`), a component that is off until the lab's Argo CD Application names it

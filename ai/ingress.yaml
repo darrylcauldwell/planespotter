@@ -1,19 +1,9 @@
 # HTTPS for the browser. TLS ends at Avi's Service Engine, through the Avi Kubernetes Operator VCF
-# installs in the cluster, with a certificate from the lab's CA, and the frontend serves plain HTTP
-# behind it. Only standard Ingress fields, so another controller serves the same manifest once
-# ingressClassName names it.
-apiVersion: cert-manager.io/v1
-kind: Certificate
-metadata:
-  name: frontend-tls
-spec:
-  secretName: frontend-tls
-  dnsNames:
-    - planespotter.workloads.lab.dreamfold.dev
-  issuerRef:
-    kind: ClusterIssuer
-    name: lab-ca
----
+# installs in the cluster, and the frontend serves plain HTTP behind it. The certificate is the
+# lab CA's, which the lab's build issues and writes into the Secret frontend-tls before Argo CD
+# applies this: AKO redirects port 80 to HTTPS for a host with a TLS Ingress, so an ACME HTTP-01
+# challenge for the name cannot be answered. Only standard Ingress fields, so another controller
+# serves the same manifest once ingressClassName names it.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:

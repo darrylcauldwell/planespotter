@@ -170,7 +170,7 @@ spec:
               number: 80
 ```
 
-The VCF overlay replaces it with an Ingress for Avi (`avi-lb`), with TLS from cert-manager: [ai/ingress.yaml](../ai/ingress.yaml).
+The VCF overlay replaces it with an Ingress for Avi (`avi-lb`), with TLS from a certificate the lab's CA issues and the lab writes into its Secret: [ai/ingress.yaml](../ai/ingress.yaml).
 
 ## Health Checks
 

@@ -6,7 +6,6 @@ kind: Kustomization
 resources:
   - cluster.yaml
   - antrea-nsx.yaml
-  - cert-manager.yaml
   - external-secrets.yaml
   - fluent-bit.yaml
   - postgres.yaml

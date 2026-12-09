@@ -25,10 +25,11 @@ URL, so the same images run against docker-compose's Postgres and llama.cpp on a
   - the `llm-pool` node, `best-effort-large`, where the model's pod lands
   - a default StorageClass, for the model's volume
   - the Avi Kubernetes Operator, which VCF installs, as its ingress controller (`avi-lb`)
-  - cert-manager, with a ClusterIssuer named `lab-ca` that issues from the lab's CA
   - External Secrets, and the vault-injector add-on VKS installs in every cluster
   - the Antrea–NSX adapter, enabled by an `AddonConfig` named `<cluster>-antrea` with
     `antreaNSX.enable: true` in the Supervisor namespace before the cluster is created
+- A TLS Secret, `frontend-tls`, in the app's namespace: a certificate for the app's name from
+  the lab's CA, which the lab's build writes before Argo CD applies this overlay.
 - The lab's Harbor, which holds the images [../builds](../builds) builds, and nodes that trust
   the lab's root CA, which signed Harbor's certificate. Outbound HTTPS from the cluster to
   `opensky-network.org`, and, while the model runs here, to Docker Hub's `auth.docker.io`,
@@ -168,7 +169,7 @@ Antrea evaluates the layers in this order, and the first rule that matches a flo
   to api-server, api-server and adsb-sync to Valkey, api-server and `db-seed` to the database's
   address, and api-server to the model: the `llm` pod while the model runs here, a Private AI
   Services endpoint's address once the platform knows it. They also admit the load
-  balancer, and only it, to the frontend and to cert-manager's HTTP-01 solver: from the data
+  balancer, and only it, to the frontend: from the data
   networks of the Avi Service Engines that serve the cluster, which the platform reads from Avi.
   They hold allow rules only. NSX's tiers come before every native one, so a deny there would
   decide flows before the app's rules were reached. They are not in this repository: the platform

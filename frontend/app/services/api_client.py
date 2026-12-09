@@ -95,7 +95,9 @@ class APIClient:
 
     async def get_enforcement(self, connections: list[dict]) -> dict | None:
         """Which rule decides each flow, as the API server asks Antrea; None if it cannot say."""
-        flows = [{"id": c["id"], "pod": c.get("pod"), "host": c.get("host")} for c in connections]
+        flows = [{"id": c["id"], "pod": c.get("pod"), "host": c.get("host"), "port": c.get("port"),
+                  **({"address": c["address"]} if c.get("address") else {})}
+                 for c in connections]
         try:
             async with httpx.AsyncClient(timeout=15.0) as client:
                 response = await client.post(

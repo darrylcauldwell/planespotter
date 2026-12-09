@@ -121,17 +121,26 @@ connect, a denied one should be blocked. Its first row shows how your own reques
 the address of the last hop before the frontend, and the `X-Forwarded-For` and
 `X-Forwarded-Proto` headers the hops added.
 
-Each flow also names the rule that decides it, as Antrea answers. Antrea applies policy at each
-pod's own port on its node, so a flow between two pods meets the rules of both, whichever nodes they
-run on. For such a flow the api-server asks Antrea's `NetworkPolicyEvaluation` API (Antrea 2.0)
-which rule decides it, from the probing pod to a running pod behind the destination's Service, and
-reads that policy's tier: an `nsx-category-*` tier is a vDefend guardrail, which the page shows in
-its own column, `application` the app's rule, and `baseline` the default deny. The map above the
-table draws the same flows: solid allowed, dashed denied, coloured by verdict and badged with the
-deciding layer. A flow to an address or a name outside the cluster, such as the database or
-OpenSky, gets no rule: Antrea names rules only between pods. The api-server asks with its own
-service account, which may read Services, pods and Antrea's policies and create evaluations, and
-nothing else ([api-server-rbac.yaml](api-server-rbac.yaml)); the app's rule
+Each flow also names the rule that decides it, as Antrea's datapath applies it. Antrea applies
+policy at each pod's own port on its node, so a flow from a pod meets its own egress rules and, to
+another pod, the other's ingress rules, whichever nodes they run on. For each flow the api-server
+creates an Antrea Traceflow: one SYN of the flow, injected at the probing pod's port, to a running
+pod behind the destination's Service or to the destination's address, whose NetworkPolicy steps name
+the policy and rule that let it on or dropped it. It deletes each Traceflow once read. The policy's
+tier says whose rule it is: an `nsx-category-*` tier is a vDefend guardrail, which the page shows
+in its own column, `application` the app's rule, and `baseline` the default deny. A request from
+outside comes in through Avi's Service Engine, from an address, and a Traceflow starts at a pod: for
+that row the api-server reads the vDefend policy NSX pushed into the cluster for the ingress rule
+whose sources hold the address the request arrived from. Antrea's NetworkPolicyEvaluation API is not
+used: it names only rules whose peers name the other pod through a group, so never the default deny.
+
+The map above the table draws the same flows, and the hops in `INGRESS_PATH` between the browser
+and the frontend: the lab's gateway, the NSX Edge whose Tier-0 the gateway peers with, and Avi.
+Allowed flows are solid, green when they connect and red when blocked; denied flows dashed, grey
+when blocked and amber when they connect; each badged with the deciding layer. The model's box
+carries `LLM_LABEL` from `model.env`. The api-server asks with its own service account, which may
+read Services, pods, EndpointSlices and Antrea's policies and groups, and create, read and delete
+Traceflows, and nothing else ([api-server-rbac.yaml](api-server-rbac.yaml)); the app's rule
 `api-server-to-kubernetes-api` lets it reach the Kubernetes API under the default deny. Outside
 Kubernetes the page says Antrea was not asked.
 

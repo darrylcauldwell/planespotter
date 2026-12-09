@@ -13,6 +13,17 @@ router = APIRouter()
 templates = Jinja2Templates(directory="app/templates")
 
 MODEL_OFF = "The AI features are switched off: no language model is configured"
+ARRIVAL = "browser-to-frontend"
+
+
+def ingress_hops(path: str | None) -> list[dict]:
+    """The hops of INGRESS_PATH, "<name>|<role>" separated by commas, in order."""
+    hops = []
+    for hop in (path or "").split(","):
+        name, _, role = hop.partition("|")
+        if name.strip():
+            hops.append({"name": name.strip(), "role": role.strip()})
+    return hops
 
 
 @router.get("/", response_class=HTMLResponse)
@@ -160,11 +171,6 @@ async def connectivity_page(request: Request):
     """Network connectivity visualization page for micro-segmentation demo."""
     matrix, own = await asyncio.gather(api_client.get_connectivity(), frontend_probes())
     connections = own + (matrix["connections"] if matrix else [])
-    enforcement = await api_client.get_enforcement(connections) if matrix else None
-    decided = (enforcement or {}).get("flows") or {}
-    for connection in connections:
-        connection["verdict"] = verdict(connection)
-        connection["enforcement"] = decided.get(connection["id"])
 
     # The request as it reached this pod. Behind a load balancer or ingress controller the peer
     # is that hop, not the browser; the browser's address survives only in X-Forwarded-For, and
@@ -174,6 +180,17 @@ async def connectivity_page(request: Request):
         "forwarded_for": request.headers.get("x-forwarded-for"),
         "forwarded_proto": request.headers.get("x-forwarded-proto"),
     }
+    # The peer and the port it reached this pod on, so the API server can name the rule that let
+    # the load balancer in.
+    arrived = [{"id": ARRIVAL, "address": arrival["peer"], "port": request.scope["server"][1]}] \
+        if arrival["peer"] and request.scope.get("server") else []
+
+    enforcement = await api_client.get_enforcement(connections + arrived) if matrix else None
+    decided = (enforcement or {}).get("flows") or {}
+    for connection in connections:
+        connection["verdict"] = verdict(connection)
+        connection["enforcement"] = decided.get(connection["id"])
+    arrival["enforcement"] = decided.get(ARRIVAL)
 
     return templates.TemplateResponse(
         request,
@@ -186,5 +203,7 @@ async def connectivity_page(request: Request):
             "enforcement": enforcement,
             "timestamp": matrix["timestamp"] if matrix else None,
             "arrival": arrival,
+            "llm_label": settings.llm_label,
+            "hops": ingress_hops(settings.ingress_path),
         },
     )

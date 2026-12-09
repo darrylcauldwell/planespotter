@@ -282,11 +282,14 @@ async def connectivity_matrix():
 
 
 class Flow(BaseModel):
-    """A probed flow: the pod it left and the host it went to."""
+    """A probed flow: the pod it left and the host it went to; or, for a request from outside the
+    cluster, the address it arrived from and the port it arrived on."""
 
     id: str
     pod: str | None = None
     host: str | None = None
+    address: str | None = None
+    port: int | None = None
 
 
 @router.post("/api/v1/connectivity/enforcement")

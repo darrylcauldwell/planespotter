@@ -219,7 +219,8 @@ class TestAPIClientGetEnforcement:
 
     @pytest.mark.asyncio
     async def test_it_sends_each_flows_id_pod_and_host(self):
-        """Test only the id, the probing pod and the destination host go to the API server."""
+        """Test only the id, the probing pod, the destination host and port, and an arrival's
+        address go to the API server."""
         mock_response = MagicMock()
         mock_response.json.return_value = {"available": True, "flows": {}}
         mock_response.raise_for_status = MagicMock()
@@ -234,13 +235,16 @@ class TestAPIClientGetEnforcement:
             result = await client.get_enforcement([
                 {"id": "frontend-to-api", "pod": "frontend-abc", "host": "api-server", "port": 8000},
                 {"id": "adsb-to-valkey", "host": "valkey"},
+                {"id": "browser-to-frontend", "address": "100.64.32.17", "port": 8080},
             ])
 
         assert result == {"available": True, "flows": {}}
         args, kwargs = mock_client.post.call_args
         assert args[0] == "http://test-api:8080/api/v1/connectivity/enforcement"
-        assert kwargs["json"] == [{"id": "frontend-to-api", "pod": "frontend-abc", "host": "api-server"},
-                                  {"id": "adsb-to-valkey", "pod": None, "host": "valkey"}]
+        assert kwargs["json"] == [{"id": "frontend-to-api", "pod": "frontend-abc", "host": "api-server", "port": 8000},
+                                  {"id": "adsb-to-valkey", "pod": None, "host": "valkey", "port": None},
+                                  {"id": "browser-to-frontend", "pod": None, "host": None, "port": 8080,
+                                   "address": "100.64.32.17"}]
 
     @pytest.mark.asyncio
     async def test_a_failure_returns_none(self):

@@ -260,7 +260,8 @@ class TestConnectivityPage:
             "adsb-to-model": {"point": "pod to pod", "layer": "default-deny", "tier": "baseline",
                               "policy": "planespotter-ai-default-deny", "rule": "default-deny-egress",
                               "rule_index": 0, "action": "Drop"},
-            "api-to-db": {"point": "pod to address"},
+            "api-to-db": {"point": "pod to address", "layer": "vdefend", "tier": "nsx-category-application",
+                          "policy": "a1b2c3", "rule": "database-out", "action": "Allow"},
             "api-to-valkey": {"error": "POST /apis/controlplane.antrea.io/v1beta2/networkpolicyevaluation: HTTP 403"},
         }}
 
@@ -271,14 +272,50 @@ class TestConnectivityPage:
         assert "<code>llm-out</code>" in html
         assert "Allow, nsx-category-application" in html
         assert "Default deny: <code>planespotter-ai-default-deny</code>, Drop" in html
-        assert "Antrea, pod to address" in html
+        assert "Antrea, pod to address" in html and "<code>database-out</code>" in html
         assert "HTTP 403" in html
-        # The map draws the denied flow dashed in the verdict's colour, badged by its layer.
-        assert 'stroke="var(--ps-green)" stroke-width="1.5" stroke-dasharray="5 4"' in html
+        # The map draws the denied flow dashed and grey once blocked, badged by its layer.
+        assert 'stroke="var(--ps-text-muted)" stroke-width="1.5" stroke-dasharray="5 4"' in html
         assert "ADSB-Sync → Language model: denied, blocked. Antrea, pod to pod: Default deny default-deny-egress (Drop)" in html
         assert ">V</text>" in html and ">D</text>" in html
         sent = mock_api_client.get_enforcement.call_args.args[0]
-        assert [c["id"] for c in sent] == ["api-to-model", "adsb-to-model", "api-to-db", "api-to-valkey"]
+        assert [c["id"] for c in sent] == ["api-to-model", "adsb-to-model", "api-to-db", "api-to-valkey",
+                                           "browser-to-frontend"]
+
+    def test_the_load_balancer_is_drawn_with_the_vdefend_rule_that_admits_it(self, client, mock_api_client):
+        """Test Avi sits between the browser and the frontend, with the rule NSX pushed for it."""
+        mock_api_client.get_connectivity.return_value = {
+            "timestamp": "2026-12-09T00:00:00Z", "summary": {},
+            "connections": [_row("adsb-to-db", "ADSB-Sync", "PostgreSQL", "deny", "connected")],
+        }
+        mock_api_client.get_enforcement.return_value = {"available": True, "flows": {
+            "browser-to-frontend": {"point": "address to pod", "source_address": "100.64.32.17", "layer": "vdefend",
+                                    "tier": "nsx-category-application", "policy": "8283c2e4",
+                                    "rule": "load-balancer-to-frontend-in", "rule_index": 2, "action": "Allow"}}}
+        with patch("app.routers.pages.api_client", mock_api_client), \
+             patch("app.routers.pages.settings.ingress_path", "Gateway|Lab router,NSX Edge|Tier-0,Avi|Service Engine"), \
+             patch("app.routers.pages.settings.llm_label", "llama.cpp, in the cluster"), \
+             patch("app.routers.pages.frontend_probes", AsyncMock(return_value=[])):
+            html = client.get("/connectivity").text
+
+        assert 'viewBox="0 0 1088 340"' in html and '<g transform="translate(268,0)">' in html
+        assert ">NSX Edge</text>" in html and ">Tier-0</text>" in html and ">Avi</text>" in html
+        assert "Your browser, through Gateway, NSX Edge, Avi" in html
+        assert "<code>load-balancer-to-frontend-in</code>" in html
+        assert "Antrea, address to pod: vDefend guardrail load-balancer-to-frontend-in (Allow)" in html
+        assert ">llama.cpp, in the cluster</text>" in html and "OpenAI API" not in html
+        # A denied flow that connects is amber and dashed.
+        assert 'stroke="var(--ps-amber)" stroke-width="1.5" stroke-dasharray="5 4"' in html
+        sent = mock_api_client.get_enforcement.call_args.args[0]
+        assert sent[-1] == {"id": "browser-to-frontend", "address": "testclient", "port": 80}
+
+    def test_without_a_load_balancer_the_browser_reaches_the_frontend(self, client, mock_api_client):
+        """Test outside the lab the map has no load balancer and the model a generic name."""
+        with patch("app.routers.pages.api_client", mock_api_client), \
+             patch("app.routers.pages.frontend_probes", AsyncMock(return_value=[])):
+            html = client.get("/connectivity").text
+        assert 'viewBox="0 0 820 340"' in html and "Service Engine</text>" not in html
+        assert ">Self-hosted model</text>" in html
 
     def test_the_page_says_when_antrea_was_not_asked(self, client, mock_api_client):
         """Test outside Kubernetes the page says why no rule is named, and when the API cannot say."""

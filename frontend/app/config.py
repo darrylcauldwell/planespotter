@@ -18,6 +18,12 @@ class Settings(BaseSettings):
     redis_host: str | None = None
     redis_port: int = 6379
     llm_base_url: str | None = None
+    # What the connectivity page calls the model, such as "llama.cpp, in the cluster", and the hops
+    # a request takes from the browser to the frontend, which it draws between them, as
+    # "<name>|<role>" separated by commas: "NSX Edge|Tier-0,Avi|Service Engine". Unset, the
+    # browser reaches the frontend directly.
+    llm_label: str | None = None
+    ingress_path: str | None = None
     debug: bool = False
     log_level: str = "INFO"
 

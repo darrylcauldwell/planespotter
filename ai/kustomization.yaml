@@ -116,7 +116,8 @@ patches:
       path: /spec/ports/-
       value: {name: app, port: 8080, targetPort: 8080}
 # Targets for the connectivity page's denied-flow probes. The frontend and adsb-sync never use
-# them; the page shows whether the micro-segmentation policy stops them connecting.
+# them; the page shows whether the micro-segmentation policy stops them connecting. The frontend
+# also takes what the page calls the model, and the hops it draws between the browser and it.
 - target:
     kind: Deployment
     name: frontend
@@ -129,6 +130,8 @@ patches:
         - {name: REDIS_HOST, valueFrom: {configMapKeyRef: {name: api-server-config, key: REDIS_HOST}}}
         - {name: REDIS_PORT, valueFrom: {configMapKeyRef: {name: api-server-config, key: REDIS_PORT}}}
         - {name: LLM_BASE_URL, valueFrom: {configMapKeyRef: {name: llm-config, key: LLM_BASE_URL}}}
+        - {name: LLM_LABEL, valueFrom: {configMapKeyRef: {name: llm-config, key: LLM_LABEL}}}
+        - {name: INGRESS_PATH, value: "Gateway|Lab router,NSX Edge|Tier-0,Avi|Service Engine"}
 - target:
     kind: Deployment
     name: adsb-sync

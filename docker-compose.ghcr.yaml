@@ -55,6 +55,9 @@ services:
     environment:
       API_SERVER_URL: http://api-server:8000
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      # The observability page embeds Grafana from this address, which the viewer's browser
+      # loads: on a droplet, its own address, such as http://<droplet IP>:3000.
+      GRAFANA_URL: ${GRAFANA_URL:-http://localhost:3000}
     depends_on:
       - api-server
 

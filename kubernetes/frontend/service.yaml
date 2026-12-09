@@ -11,5 +11,9 @@ spec:
   - port: 80
     targetPort: 8080
     name: http
+  # The api-server's status page checks the frontend at frontend:8080, docker-compose's port.
+  - port: 8080
+    targetPort: 8080
+    name: app
   selector:
     app: frontend

@@ -7,9 +7,6 @@ kind: Kustomization
 namespace: planespotter-ai
 resources:
 - ../kubernetes
-# The api-server's status page checks adsb-sync at adsb-sync:9090, as docker-compose names
-# it; the manifests above give it no Service.
-- adsb-sync-service.yaml
 - secret-store.yaml
 - external-secrets.yaml
 - db-seed.yaml
@@ -106,15 +103,6 @@ patches:
     kind: Ingress
     metadata:
       name: frontend-ingress
-# The status page checks the frontend at frontend:8080, docker-compose's port, so the Service
-# offers it beside 80.
-- target:
-    kind: Service
-    name: frontend
-  patch: |-
-    - op: add
-      path: /spec/ports/-
-      value: {name: app, port: 8080, targetPort: 8080}
 # Targets for the connectivity page's denied-flow probes. The frontend and adsb-sync never use
 # them; the page shows whether the micro-segmentation policy stops them connecting. The frontend
 # also takes what the page calls the model, the hops it draws between the browser and it, and

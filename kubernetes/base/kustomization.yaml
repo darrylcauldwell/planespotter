@@ -27,6 +27,7 @@ resources:
   # ADSB Sync
   - ../adsb-sync/configmap.yaml
   - ../adsb-sync/deployment.yaml
+  - ../adsb-sync/service.yaml
 
 labels:
   - pairs:

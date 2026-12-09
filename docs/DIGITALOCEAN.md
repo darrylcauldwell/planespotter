@@ -40,7 +40,8 @@ curl -fsSL https://raw.githubusercontent.com/darrylcauldwell/planespotter/master
 
 This will:
 - Install Docker
-- Download the docker-compose configuration
+- Download the docker-compose configuration and the monitoring config it mounts
+- Write a `.env` whose `GRAFANA_URL` is the Droplet's public address, unless one exists
 - Pull and start all containers
 - Display access URLs
 
@@ -88,9 +89,14 @@ Create a `.env` file for custom settings:
 sudo tee .env << 'EOF'
 POSTGRES_PASSWORD=your-secure-password-here
 GRAFANA_ADMIN_PASSWORD=your-grafana-password-here
+GRAFANA_URL=http://YOUR_DROPLET_IP:3000
 LOG_LEVEL=INFO
 EOF
 ```
+
+The observability page embeds Grafana's dashboards from `GRAFANA_URL`, which the viewer's browser
+loads, so it is an address the browser reaches Grafana at. Unset, it is `http://localhost:3000`,
+which works only in a browser on the Droplet itself.
 
 #### 5. Start the Application
 
@@ -128,7 +134,7 @@ sudo ufw enable
 sudo ufw status
 ```
 
-**Note:** The database (5432), cache (6379) and the monitoring ports other than Grafana's listen on 127.0.0.1 only. The frontend (8080), API (8000) and Grafana (3000) listen on every interface, and Docker's own firewall rules let published ports past UFW; to keep them off the internet, allow only 22, 80 and 443 in a DO Cloud Firewall.
+**Note:** The database (5432), cache (6379) and the monitoring ports other than Grafana's listen on 127.0.0.1 only. The frontend (8080), API (8000) and Grafana (3000) listen on every interface, and Docker's own firewall rules let published ports past UFW; to keep them off the internet, allow only 22, 80 and 443 in a DO Cloud Firewall, and 3000 as well if the observability page is to show Grafana's dashboards.
 
 ## Exposing to the Public
 
@@ -137,6 +143,7 @@ sudo ufw status
 Access via your Droplet's public IP:
 - Frontend: `http://YOUR_DROPLET_IP:8080`
 - API Docs: `http://YOUR_DROPLET_IP:8000/docs`
+- Grafana: `http://YOUR_DROPLET_IP:3000`, which the observability page embeds when `GRAFANA_URL` names it
 
 To allow port 8080:
 ```bash

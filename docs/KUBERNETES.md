@@ -84,11 +84,12 @@ kubernetes/
 │   └── secret.yaml         # Database password
 ├── frontend/
 │   ├── deployment.yaml     # Frontend deployment
-│   ├── service.yaml        # ClusterIP service, port 80
+│   ├── service.yaml        # ClusterIP service, port 80, and 8080 for the status page
 │   ├── configmap.yaml      # Environment config
 │   └── ingress.yaml        # ingress-nginx Ingress for planespotter.local
 └── adsb-sync/
     ├── deployment.yaml     # Sync service deployment
+    ├── service.yaml        # ClusterIP service on the metrics port, 9090
     └── configmap.yaml      # Sync configuration
 ```
 

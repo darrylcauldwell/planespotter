@@ -27,6 +27,7 @@ resources:
   # ADSB Sync
   - adsb-sync/configmap.yaml
   - adsb-sync/deployment.yaml
+  - adsb-sync/service.yaml
 
 # On selectors too, as commonLabels put them: a Deployment's selector cannot change in place.
 labels:

@@ -21,7 +21,6 @@ class Settings(BaseSettings):
     # Redis
     redis_host: str = "localhost"
     redis_port: int = 6379
-    redis_ttl: int = 60
 
     # Language model: any server that speaks the OpenAI API (llama.cpp, Private AI Services,
     # OpenAI). Unset, the AI endpoints answer 503 and everything else works as before.

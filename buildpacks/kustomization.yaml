@@ -7,9 +7,6 @@ resources:
   - ../kubernetes
   - images.yaml
   - serviceaccounts.yaml
-  # The api-server's status page checks adsb-sync at adsb-sync:9090, as docker-compose names
-  # it; the manifests above give it no Service.
-  - adsb-sync-service.yaml
   - image-automation.yaml
 # kpack pushes each build as :latest. Flux image automation writes the digest of each new build
 # at its marker, so every rebuild and rebase reaches the Deployments as a commit to this branch.

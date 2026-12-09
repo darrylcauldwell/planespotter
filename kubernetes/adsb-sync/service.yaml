@@ -1,0 +1,16 @@
+# The api-server's status and connectivity pages reach adsb-sync at adsb-sync:9090, its metrics
+# port, as docker-compose names it.
+apiVersion: v1
+kind: Service
+metadata:
+  name: adsb-sync
+  namespace: planespotter
+  labels:
+    app: adsb-sync
+spec:
+  ports:
+  - port: 9090
+    targetPort: 9090
+    name: metrics
+  selector:
+    app: adsb-sync

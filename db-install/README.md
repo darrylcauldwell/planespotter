@@ -39,9 +39,9 @@ docker buildx build --platform linux/amd64,linux/arm64 -t ghcr.io/darrylcauldwel
 
 docker pull ghcr.io/darrylcauldwell/planespotter/db-install:latest
 
-docker run -d --name adsb-db -p 5432:5432 ghcr.io/darrylcauldwell/planespotter/db-install:latest
+docker run -d --name planespotter-db -p 5432:5432 ghcr.io/darrylcauldwell/planespotter/db-install:latest
 
-docker exec -it adsb-db /usr/bin/psql -U postgres -c "SELECT COUNT(*) FROM aircraft_metadata;"
+docker exec -it planespotter-db /usr/bin/psql -U postgres -c "SELECT COUNT(*) FROM aircraft_metadata;"
 ```
 
 ## License

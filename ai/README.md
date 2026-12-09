@@ -180,9 +180,8 @@ Antrea evaluates the layers in this order, and the first rule that matches a flo
   pods, services and addresses, not domain names; the api-server's status checks of adsb-sync
   and the frontend; and the api-server to the Kubernetes API, for the connectivity page's rules.
 - **The default deny** drops every other flow into or out of the namespace. It is a kustomize
-  component that this overlay leaves out, and it is off until the app's traffic under the
-  guardrails has been watched. The platform's Argo CD Application switches it on by naming it
-  (`spec.source.kustomize.components: [default-deny]`), which the platform does only when asked
+  component that this overlay leaves out. The platform's Argo CD Application switches it on by
+  naming it (`spec.source.kustomize.components: [default-deny]`), which the lab does by default,
   and only once the guardrails are in the cluster: applied before them, the deny would stop the
   flows they allow. Removing the component switches it off again.
 

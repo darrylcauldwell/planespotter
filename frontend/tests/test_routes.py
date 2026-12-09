@@ -1,4 +1,5 @@
 """Tests for frontend page routes."""
+import json
 import pytest
 from unittest.mock import patch, AsyncMock
 
@@ -310,6 +311,41 @@ class TestConnectivityPage:
         assert 'stroke="var(--ps-amber)" stroke-width="1.5" stroke-dasharray="5 4"' in html
         sent = mock_api_client.get_enforcement.call_args.args[0]
         assert sent[-1] == {"id": "browser-to-frontend", "address": "testclient", "port": 80}
+
+    def test_the_edge_hop_shows_the_gateway_firewall_rules_the_platform_wrote(self, client, mock_api_client, tmp_path):
+        """Test the NSX Edge hop carries the rules written for the app's address, and the table names them."""
+        rules = tmp_path / "rules.json"
+        rules.write_text(json.dumps({
+            "hop": "NSX Edge", "firewall": "vDefend gateway firewall", "addresses": ["10.0.70.140"],
+            "rules": [{"id": "planespotter-web-in", "action": "ALLOW", "services": ["HTTP", "HTTPS"]},
+                      {"id": "planespotter-other-in", "action": "DROP", "services": ["ANY"]}]}))
+        with patch("app.routers.pages.api_client", mock_api_client), \
+             patch("app.routers.pages.settings.ingress_path", "Gateway|Lab router,NSX Edge|Tier-0 and VPC,Avi|Service Engine"), \
+             patch("app.routers.pages.settings.edge_firewall_file", str(rules)), \
+             patch("app.routers.pages.frontend_probes", AsyncMock(return_value=[])):
+            html = client.get("/connectivity", headers={"X-Forwarded-Proto": "https"}).text
+        assert ("<title>vDefend gateway firewall on NSX Edge, for 10.0.70.140: planespotter-web-in (Allow HTTP, HTTPS); "
+                "planespotter-other-in (Drop ANY)</title>") in html
+        assert '<circle cx="324" cy="30" r="8"' in html
+        assert "Avi, through NSX Edge" in html and "<code>443</code>" in html
+        assert "<code>planespotter-web-in</code>" in html and "<code>planespotter-other-in</code>" in html
+        assert "For 10.0.70.140" in html
+        assert "on NSX Edge marks the vDefend gateway firewall rules it holds for the app's address" in html
+
+    def test_a_hop_shows_no_rules_without_a_file_or_with_one_for_another_hop(self, client, mock_api_client, tmp_path):
+        """Test a missing file, one for a hop not on the path, and an unreadable one leave the map as it was."""
+        other = tmp_path / "other.json"
+        other.write_text(json.dumps({"hop": "Somewhere", "firewall": "f", "rules": []}))
+        broken = tmp_path / "broken.json"
+        broken.write_text("{not json")
+        for path in [str(tmp_path / "absent.json"), str(other), str(broken), None]:
+            with patch("app.routers.pages.api_client", mock_api_client), \
+                 patch("app.routers.pages.settings.ingress_path", "Gateway|Lab router,NSX Edge|Tier-0 and VPC,Avi|Service Engine"), \
+                 patch("app.routers.pages.settings.edge_firewall_file", path), \
+                 patch("app.routers.pages.frontend_probes", AsyncMock(return_value=[])):
+                html = client.get("/connectivity").text
+            assert "gateway firewall" not in html and 'cy="30" r="8"' not in html, path
+            assert "Your browser, through Gateway, NSX Edge, Avi" in html, path
 
     def test_without_a_load_balancer_the_browser_reaches_the_frontend(self, client, mock_api_client):
         """Test outside the lab the map has no load balancer and the model a generic name."""

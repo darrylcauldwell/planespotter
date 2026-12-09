@@ -132,8 +132,20 @@ patches:
         - {name: REDIS_PORT, valueFrom: {configMapKeyRef: {name: api-server-config, key: REDIS_PORT}}}
         - {name: LLM_BASE_URL, valueFrom: {configMapKeyRef: {name: llm-config, key: LLM_BASE_URL}}}
         - {name: LLM_LABEL, valueFrom: {configMapKeyRef: {name: llm-config, key: LLM_LABEL}}}
-        - {name: INGRESS_PATH, value: "Gateway|Lab router,NSX Edge|Tier-0,Avi|Service Engine"}
+        - {name: INGRESS_PATH, value: "Gateway|Lab router,NSX Edge|Tier-0 and VPC,Avi|Service Engine"}
         - {name: VCF_OPERATIONS_URL, value: "https://vcf-ops.lab.dreamfold.dev/"}
+        - {name: EDGE_FIREWALL_FILE, value: /etc/planespotter/edge-firewall/rules.json}
+    # The lab's build writes the Edge's rules for the app's address into this ConfigMap once
+    # they are in NSX, after the pods start; optional, so the pods start without it, and the
+    # kubelet adds the file when it appears.
+    - op: add
+      path: /spec/template/spec/volumes
+      value:
+        - {name: edge-firewall, configMap: {name: edge-firewall, optional: true}}
+    - op: add
+      path: /spec/template/spec/containers/0/volumeMounts
+      value:
+        - {name: edge-firewall, mountPath: /etc/planespotter/edge-firewall, readOnly: true}
 - target:
     kind: Deployment
     name: adsb-sync

@@ -60,6 +60,13 @@
                   <rect x="{{ x }}" y="30" width="90" height="55" rx="8" fill="transparent" stroke="var(--ps-sky)" stroke-width="2"/>
                   <text x="{{ x + 45 }}" y="55" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" font-weight="600" fill="var(--ps-text)">{{ hop.name }}</text>
                   <text x="{{ x + 45 }}" y="70" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" fill="var(--ps-text-muted)">{{ hop.role }}</text>
+                  {% if hop.firewall %}
+                  <g>
+                    <title>{{ hop.firewall.firewall }} on {{ hop.name }}, for {{ (hop.firewall.addresses or []) | join(", ") or "the app's address" }}: {% for r in hop.firewall.rules %}{{ r.id }} ({{ r.action | title }} {{ (r.services or []) | join(", ") }}){% if not loop.last %}; {% endif %}{% endfor %}</title>
+                    <circle cx="{{ x + 90 }}" cy="30" r="8" fill="var(--ps-bg-card)" stroke="var(--ps-green)" stroke-width="1.5"/>
+                    <text x="{{ x + 90 }}" y="33.5" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="var(--ps-text)">{{ letters["vdefend"] }}</text>
+                  </g>
+                  {% endif %}
                   {% endfor %}
                   <g>
                     <title>{{ hops[-1].name }} → Frontend: allowed, connected, from {{ arrival.peer or "an unknown address" }}{% if e.layer %}. Antrea, address to pod: {{ layer_names.get(e.layer, e.layer) }}{% if e.rule %} {{ e.rule }}{% endif %}{% if e.action %} ({{ e.action }}){% endif %}{% endif %}</title>
@@ -124,6 +131,7 @@
                     Solid: allowed, green when it connects, red when blocked. Dashed: denied, grey when blocked, amber when it connects.
                     The badge is the rule Antrea's datapath applied, traced from each pod: <strong>V</strong> a vDefend
                     guardrail from NSX, <strong>A</strong> the app's own rule, <strong>D</strong> the default deny, <strong>–</strong> no rule.
+                    {% if edge %}<strong>V</strong> on {{ edge.hop }} marks the {{ edge.firewall }} rules it holds for the app's address; hover for them.{% endif %}
                 </p>
             </div>
             <div>
@@ -274,6 +282,38 @@
                 </tr>
             </thead>
             <tbody>
+                {% if edge %}
+                <!-- Browser -> the load balancer: this request, through the gateway firewall the platform wrote for the app's address -->
+                <tr>
+                    <td>
+                        <span class="badge bg-success">
+                            <i class="bi bi-check-circle mr-1"></i>As intended
+                        </span>
+                    </td>
+                    <td><i class="bi bi-person mr-2"></i>Your browser</td>
+                    <td><i class="bi bi-arrow-right" style="color: var(--ps-green);"></i></td>
+                    <td><i class="bi bi-hdd-network mr-2"></i>{{ hops[-1].name }}, through {{ edge.hop }}</td>
+                    <td>
+                        {% if arrival.forwarded_proto == 'https' %}<code>443</code> <small class="text-[var(--ps-text-muted)]">HTTPS</small>
+                        {% elif arrival.forwarded_proto == 'http' %}<code>80</code> <small class="text-[var(--ps-text-muted)]">HTTP</small>
+                        {% else %}<code>80, 443</code>{% endif %}
+                    </td>
+                    <td>Allow</td>
+                    <td>Connected</td>
+                    <td>
+                        <i class="bi bi-shield-check mr-1"></i>{{ edge.firewall }}
+                        <small class="block text-[var(--ps-text-muted)]">{{ edge.hop }}</small>
+                    </td>
+                    <td>
+                        {% for r in edge.rules %}
+                        <code>{{ r.id }}</code>
+                        <small class="block text-[var(--ps-text-muted)]">{{ r.action | title }}, {{ (r.services or []) | join(", ") }}</small>
+                        {% endfor %}
+                    </td>
+                    <td><span class="text-[var(--ps-text-muted)]">-</span></td>
+                    <td><small class="text-[var(--ps-text-muted)]">For {{ (edge.addresses or []) | join(", ") or "the app's address" }}</small></td>
+                </tr>
+                {% endif %}
                 <!-- Browser -> Frontend: this request, as it reached the frontend -->
                 <tr>
                     <td>

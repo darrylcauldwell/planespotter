@@ -24,6 +24,11 @@ class Settings(BaseSettings):
     # browser reaches the frontend directly.
     llm_label: str | None = None
     ingress_path: str | None = None
+    # A JSON file the platform writes with the gateway firewall rules one of those hops holds for
+    # the app's address: {"hop", "firewall", "addresses", "rules": [{"id", "action", "services"}]}.
+    # Read at each request, since it is written after the pods start. Unset or absent, no hop
+    # shows rules.
+    edge_firewall_file: str | None = None
     # Where the platform's own monitoring is, on VCF. Set, the observability page links to VCF
     # Operations in place of the Grafana stack docker-compose runs.
     vcf_operations_url: str | None = None

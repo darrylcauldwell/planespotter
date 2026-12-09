@@ -1,4 +1,5 @@
 import asyncio
+import json
 import logging
 import httpx
 from fastapi import APIRouter, Request, Query
@@ -24,6 +25,24 @@ def ingress_hops(path: str | None) -> list[dict]:
         if name.strip():
             hops.append({"name": name.strip(), "role": role.strip()})
     return hops
+
+
+def hop_firewall(path: str | None) -> dict | None:
+    """The gateway firewall rules the platform wrote for a hop, or None when it wrote none."""
+    if not path:
+        return None
+    try:
+        with open(path) as f:
+            held = json.load(f)
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError) as e:
+        logger.warning("Could not read the hop's firewall rules from %s: %s", path, e)
+        return None
+    if not isinstance(held, dict) or not held.get("hop") or not isinstance(held.get("rules"), list):
+        logger.warning("The hop's firewall rules in %s name no hop or rules", path)
+        return None
+    return held
 
 
 @router.get("/", response_class=HTMLResponse)
@@ -195,6 +214,12 @@ async def connectivity_page(request: Request):
         connection["enforcement"] = decided.get(connection["id"])
     arrival["enforcement"] = decided.get(ARRIVAL)
 
+    hops = ingress_hops(settings.ingress_path)
+    edge = hop_firewall(settings.edge_firewall_file)
+    for hop in hops:
+        if edge and hop["name"] == edge["hop"]:
+            hop["firewall"] = edge
+
     return templates.TemplateResponse(
         request,
         "connectivity.html",
@@ -207,6 +232,7 @@ async def connectivity_page(request: Request):
             "timestamp": matrix["timestamp"] if matrix else None,
             "arrival": arrival,
             "llm_label": settings.llm_label,
-            "hops": ingress_hops(settings.ingress_path),
+            "hops": hops,
+            "edge": edge if any("firewall" in hop for hop in hops) else None,
         },
     )

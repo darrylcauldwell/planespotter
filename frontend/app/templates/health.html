@@ -181,14 +181,12 @@
 {% endif %}
 
 {% if vcf_operations_url %}
-<!-- On VCF the platform watches the app: VCF Operations for its pods, VCF Operations for Logs for
-     their logs, which the cluster's Fluent Bit sends. -->
+<!-- On VCF the platform watches the app: VCF Operations for its cluster, namespace and pods. -->
 <h2 class="text-lg font-semibold text-[var(--ps-heading)] mb-3">VCF Operations</h2>
 <div class="bg-[var(--ps-bg-card)] rounded-lg p-4 border border-[var(--ps-translucent)] mb-6">
     <p class="text-sm mb-3">
         The platform watches Planespotter. VCF Operations shows its cluster's nodes, its namespace and
-        each pod and container, and VCF Operations for Logs holds the pods' logs, which the cluster's
-        Fluent Bit sends there.
+        each pod and container.
     </p>
     <a href="{{ vcf_operations_url }}" target="_blank" rel="noopener" class="btn btn-primary">
         Open VCF Operations

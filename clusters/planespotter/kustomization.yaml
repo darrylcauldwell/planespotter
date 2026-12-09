@@ -8,5 +8,6 @@ resources:
   - antrea-nsx.yaml
   - cert-manager.yaml
   - external-secrets.yaml
+  - fluent-bit.yaml
   - postgres.yaml
   - database-setup.yaml

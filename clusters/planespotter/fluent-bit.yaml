@@ -1,0 +1,82 @@
+# Fluent Bit on every cluster in this namespace with the label, from the VKS
+# add-on: it sends the cluster's container logs, kubelet and containerd journal
+# and auth log to the lab's VCF Operations for Logs as syslog over TLS, under
+# the cluster's name, as the lab's build does for its shared-services cluster.
+# Its values are the AddonConfig below, made before the install (sync waves 1
+# and 2) and named by the install's addonConfigNameTemplate, so its first
+# render has them. The release is the one the shared-services cluster runs,
+# and is pinned, since a ClusterAddon does not move to a newer release by
+# itself.
+apiVersion: addons.kubernetes.vmware.com/v1alpha1
+kind: AddonConfig
+metadata:
+  name: planespotter-01-fluent-bit
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+    clusteraddon.addons.kubernetes.vmware.com/owned-for-deletion: "true"
+spec:
+  values:
+    namespace: tanzu-system-logging
+    fluent_bit:
+      config:
+        outputs: |
+          [OUTPUT]
+              Name                    syslog
+              Match                   kube.*
+              Host                    vcf-ops-logs.lab.dreamfold.dev
+              Port                    1514
+              Mode                    tls
+              tls.verify              off
+              Retry_Limit             False
+              Syslog_Format           rfc5424
+              Syslog_Hostname_preset  planespotter-01
+              Syslog_Appname_key      namespace_name
+              Syslog_Procid_key       pod_name
+              Syslog_Msgid_key        container_name
+              Syslog_Message_key      message
+          [OUTPUT]
+              Name                    syslog
+              Match                   kube_systemd.*
+              Host                    vcf-ops-logs.lab.dreamfold.dev
+              Port                    1514
+              Mode                    tls
+              tls.verify              off
+              Retry_Limit             False
+              Syslog_Format           rfc5424
+              Syslog_Hostname_preset  planespotter-01
+              Syslog_Appname_key      SYSTEMD_UNIT
+              Syslog_Procid_key       PID
+              Syslog_Message_key      MESSAGE
+          [OUTPUT]
+              Name                    syslog
+              Match                   auth.*
+              Host                    vcf-ops-logs.lab.dreamfold.dev
+              Port                    1514
+              Mode                    tls
+              tls.verify              off
+              Retry_Limit             False
+              Syslog_Format           rfc5424
+              Syslog_Hostname_preset  planespotter-01
+              Syslog_Appname_key      ident
+              Syslog_Procid_key       pid
+              Syslog_Message_key      message
+---
+apiVersion: addons.kubernetes.vmware.com/v1alpha1
+kind: AddonInstall
+metadata:
+  name: fluent-bit
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  addonRef:
+    name: fluent-bit
+  releaseFilter:
+    ref:
+      name: fluent-bit.kubernetes.vmware.com.5.1.2-vmware.2-vks.1
+  addonConfigNameTemplate: planespotter-01-fluent-bit
+  crossNamespaceSelection: Blocked
+  stopMatchingBehavior: Delete
+  clusters:
+    - selector:
+        matchLabels:
+          addons.kubernetes.vmware.com/fluent-bit: enabled

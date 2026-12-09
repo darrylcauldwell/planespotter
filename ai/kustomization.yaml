@@ -117,7 +117,8 @@ patches:
       value: {name: app, port: 8080, targetPort: 8080}
 # Targets for the connectivity page's denied-flow probes. The frontend and adsb-sync never use
 # them; the page shows whether the micro-segmentation policy stops them connecting. The frontend
-# also takes what the page calls the model, and the hops it draws between the browser and it.
+# also takes what the page calls the model, the hops it draws between the browser and it, and
+# where VCF Operations is, which its observability page links to in place of Grafana.
 - target:
     kind: Deployment
     name: frontend
@@ -132,6 +133,7 @@ patches:
         - {name: LLM_BASE_URL, valueFrom: {configMapKeyRef: {name: llm-config, key: LLM_BASE_URL}}}
         - {name: LLM_LABEL, valueFrom: {configMapKeyRef: {name: llm-config, key: LLM_LABEL}}}
         - {name: INGRESS_PATH, value: "Gateway|Lab router,NSX Edge|Tier-0,Avi|Service Engine"}
+        - {name: VCF_OPERATIONS_URL, value: "https://vcf-ops.lab.dreamfold.dev/"}
 - target:
     kind: Deployment
     name: adsb-sync

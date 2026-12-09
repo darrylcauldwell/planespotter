@@ -83,3 +83,26 @@ class TestSummarise:
     def test_a_row_without_a_policy_is_allowed(self):
         """Test a row from an ADSB-Sync that predates policies counts as an allowed flow."""
         assert summarise([{"status": "blocked"}])["broken"] == 1
+
+
+class TestModelSummary:
+    """The language model's numbers by feature, from the API server's own metrics."""
+
+    def test_answers_times_and_tokens_by_feature(self, client):
+        from app.metrics import LLM_FIRST_TOKEN, LLM_LATENCY, LLM_TOKENS
+        LLM_LATENCY.labels(feature="summary-test").observe(2.0)
+        LLM_LATENCY.labels(feature="summary-test").observe(4.0)
+        LLM_FIRST_TOKEN.labels(feature="summary-test").observe(0.5)
+        LLM_TOKENS.labels(feature="summary-test", kind="prompt").inc(800)
+        LLM_TOKENS.labels(feature="summary-test", kind="completion").inc(60)
+        LLM_TOKENS.labels(feature="summary-tokens-only", kind="completion").inc(5)
+
+        data = client.get("/api/v1/ai/stats").json()
+
+        assert data["features"]["summary-test"] == {
+            "answers": 2, "answer_seconds": 3.0, "first_words_seconds": 0.5,
+            "prompt_tokens": 800.0, "completion_tokens": 60.0, "tokens_per_second": 10.0}
+        # Tokens counted without an answer timed, as when a request failed after the model wrote.
+        assert data["features"]["summary-tokens-only"]["answer_seconds"] is None
+        assert data["features"]["summary-tokens-only"]["tokens_per_second"] is None
+

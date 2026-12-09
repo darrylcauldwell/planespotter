@@ -132,6 +132,7 @@ def mock_api_client():
     client.get_health.return_value = None
     client.get_connectivity.return_value = None
     client.get_enforcement.return_value = None
+    client.get_ai_stats.return_value = None
     return client
 
 

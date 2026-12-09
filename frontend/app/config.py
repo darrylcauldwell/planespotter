@@ -24,6 +24,9 @@ class Settings(BaseSettings):
     # browser reaches the frontend directly.
     llm_label: str | None = None
     ingress_path: str | None = None
+    # Where the platform's own monitoring is, on VCF. Set, the observability page links to VCF
+    # Operations in place of the Grafana stack docker-compose runs.
+    vcf_operations_url: str | None = None
     debug: bool = False
     log_level: str = "INFO"
 

@@ -184,6 +184,16 @@ Browse through the ingress address, not with `kubectl port-forward`: port-forwar
 pod through the Kubernetes API server and the kubelet, so its traffic never crosses the path the
 policy protects.
 
+## Observe it
+
+The observability page, `/health`, shows the app's services, and the language model as the
+api-server has measured it since it started: answers by feature, their average time and time to
+first words, and tokens read and written. Beside docker-compose it embeds the Grafana stack that
+runs there. Here there is none: the platform watches the app, so with `VCF_OPERATIONS_URL` set the
+page links to VCF Operations instead, which shows the cluster's nodes, the namespace and each pod
+and container, while VCF Operations for Logs holds the pods' logs, which the cluster's Fluent Bit
+sends. The lab turns pod and container monitoring on for the cluster.
+
 ## Upgrade
 
 Commit a change to a service. The lab builds it and opens a pull request with the new digests;

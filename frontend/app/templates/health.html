@@ -64,7 +64,8 @@
     {% endfor %}
 </div>
 
-<!-- Observability Stack -->
+<!-- Observability Stack: the Grafana stack docker-compose runs beside the app -->
+{% if not vcf_operations_url %}
 <h2 class="text-lg font-semibold text-[var(--ps-heading)] mb-3">Observability Stack</h2>
 <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 mb-6">
     {% for service in health.services %}
@@ -105,6 +106,7 @@
     {% endif %}
     {% endfor %}
 </div>
+{% endif %}
 
 {% else %}
 <!-- Connection Failed -->
@@ -142,6 +144,57 @@
 </div>
 {% endif %}
 
+<!-- The language model: the API server's own counts, since it started -->
+{% if ai and ai.features %}
+<h2 class="text-lg font-semibold text-[var(--ps-heading)] mb-3">The language model</h2>
+<div class="bg-[var(--ps-bg-card)] rounded-lg p-4 border border-[var(--ps-translucent)] mb-6">
+    <p class="text-xs text-[var(--ps-text-muted)] mb-3">
+        {{ llm_label or "The model" }}, as the API server has measured it since it started.
+    </p>
+    <table class="table w-full text-sm">
+        <thead>
+            <tr>
+                <th>Feature</th>
+                <th>Answers</th>
+                <th>Average answer</th>
+                <th>Average first words</th>
+                <th>Tokens read</th>
+                <th>Tokens written</th>
+                <th>Written per second</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for name, f in ai.features | dictsort %}
+            <tr>
+                <td>{{ {"ask": "Ask Planespotter", "story": "Aircraft stories"}.get(name, name) }}</td>
+                <td>{{ f.answers }}</td>
+                <td>{{ "%.1f s" | format(f.answer_seconds) if f.answer_seconds is not none else "-" }}</td>
+                <td>{{ "%.1f s" | format(f.first_words_seconds) if f.first_words_seconds is not none else "-" }}</td>
+                <td>{{ f.prompt_tokens | int }}</td>
+                <td>{{ f.completion_tokens | int }}</td>
+                <td>{{ "%.1f" | format(f.tokens_per_second) if f.tokens_per_second is not none else "-" }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+
+{% if vcf_operations_url %}
+<!-- On VCF the platform watches the app: VCF Operations for its pods, VCF Operations for Logs for
+     their logs, which the cluster's Fluent Bit sends. -->
+<h2 class="text-lg font-semibold text-[var(--ps-heading)] mb-3">VCF Operations</h2>
+<div class="bg-[var(--ps-bg-card)] rounded-lg p-4 border border-[var(--ps-translucent)] mb-6">
+    <p class="text-sm mb-3">
+        The platform watches Planespotter. VCF Operations shows its cluster's nodes, its namespace and
+        each pod and container, and VCF Operations for Logs holds the pods' logs, which the cluster's
+        Fluent Bit sends there.
+    </p>
+    <a href="{{ vcf_operations_url }}" target="_blank" rel="noopener" class="btn btn-primary">
+        Open VCF Operations
+    </a>
+</div>
+{% else %}
 <!-- HTTP Traffic -->
 <details class="bg-[var(--ps-bg-card)] rounded-lg border border-[var(--ps-translucent)] overflow-hidden mb-4 group">
     <summary class="px-4 py-3 cursor-pointer flex items-center justify-between hover:bg-[var(--ps-translucent)] transition-colors">
@@ -217,4 +270,5 @@ function updateLogsIframe(level) {
     iframe.src = GRAFANA_URL + '/d/planespotter-logs?kiosk=1&theme=dark&refresh=5s&var-log_level=' + encodeURIComponent(level) + '&var-container=.%2B';
 }
 </script>
+{% endif %}
 {% endblock %}

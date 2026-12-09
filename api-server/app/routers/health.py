@@ -12,7 +12,7 @@ from app.services.redis_client import redis_client
 from app.services.antrea import Antrea
 from app.schemas.health import ServiceHealth, HealthCheckResponse
 from app.config import settings
-from app.metrics import SERVICE_UP, SERVICE_LATENCY
+from app.metrics import SERVICE_UP, SERVICE_LATENCY, llm_summary
 
 router = APIRouter(tags=["health"])
 antrea = Antrea()
@@ -298,3 +298,10 @@ async def connectivity_enforcement(flows: list[Flow]):
     if not antrea.available():
         return {"available": False, "reason": "Not running in Kubernetes", "flows": {}}
     return {"available": True, "flows": await antrea.decide([f.model_dump() for f in flows])}
+
+
+@router.get("/api/v1/ai/stats")
+async def ai_stats():
+    """The language model as this API server has measured it since it started, by feature."""
+    return {"model": settings.llm_model if settings.llm_base_url else None, "features": llm_summary()}
+

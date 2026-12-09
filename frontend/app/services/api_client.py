@@ -93,6 +93,16 @@ class APIClient:
         except Exception:
             return None
 
+    async def get_ai_stats(self) -> dict | None:
+        """The language model as the API server has measured it; None if it cannot say."""
+        try:
+            async with httpx.AsyncClient(timeout=10.0) as client:
+                response = await client.get(f"{self.base_url}/api/v1/ai/stats")
+                response.raise_for_status()
+                return response.json()
+        except Exception:
+            return None
+
     async def get_enforcement(self, connections: list[dict]) -> dict | None:
         """Which rule decides each flow, as the API server asks Antrea; None if it cannot say."""
         flows = [{"id": c["id"], "pod": c.get("pod"), "host": c.get("host"), "port": c.get("port"),

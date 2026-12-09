@@ -169,6 +169,8 @@ class TestHealthPage:
         with patch("app.routers.pages.api_client", mock_api_client), \
              patch("app.routers.pages.settings") as mock_settings:
             mock_settings.grafana_url = "/grafana"
+            mock_settings.vcf_operations_url = None
+            mock_settings.llm_label = None
             from fastapi.testclient import TestClient
             from app.main import app
             with TestClient(app) as test_client:
@@ -345,3 +347,36 @@ class TestConnectivityPage:
 
         assert "X-Forwarded-For <code>10.0.70.9</code>" in response.text
         assert "X-Forwarded-Proto <code>https</code>" in response.text
+
+
+class TestObservabilityPage:
+    """The observability page: Grafana beside docker-compose, VCF Operations on VCF."""
+
+    AI = {"model": "qwen3-4b", "features": {
+        "ask": {"answers": 3, "answer_seconds": 4.25, "first_words_seconds": None, "prompt_tokens": 2400,
+                "completion_tokens": 150, "tokens_per_second": 11.76},
+        "story": {"answers": 1, "answer_seconds": 20.0, "first_words_seconds": 1.5, "prompt_tokens": 600,
+                  "completion_tokens": 240, "tokens_per_second": 12.0}}}
+
+    def test_on_vcf_it_links_to_vcf_operations_in_place_of_grafana(self, client, mock_api_client):
+        """Test with VCF Operations named the Grafana panels and stack go, and the model's numbers show."""
+        mock_api_client.get_health.return_value = {"timestamp": "t", "status": "healthy", "services": [
+            {"name": "grafana", "status": "unhealthy", "critical": False, "description": "dashboards"}]}
+        mock_api_client.get_ai_stats.return_value = self.AI
+        with patch("app.routers.pages.api_client", mock_api_client), \
+             patch("app.routers.pages.settings.vcf_operations_url", "https://vcf-ops.lab/"), \
+             patch("app.routers.pages.settings.llm_label", "llama.cpp, in the cluster"):
+            html = client.get("/health").text
+        assert 'href="https://vcf-ops.lab/"' in html and "Open VCF Operations" in html
+        assert "<iframe" not in html and ">Observability Stack</h2>" not in html
+        assert "llama.cpp, in the cluster, as the API server has measured it" in html
+        assert "<td>Ask Planespotter</td>" in html and "4.2 s" in html and "1.5 s" in html and "11.8" in html
+
+    def test_beside_docker_compose_grafana_stays(self, client, mock_api_client):
+        """Test without VCF Operations the Grafana panels stay, with the model's numbers above them."""
+        mock_api_client.get_ai_stats.return_value = self.AI
+        with patch("app.routers.pages.api_client", mock_api_client):
+            html = client.get("/health").text
+        assert "<iframe" in html and "Open VCF Operations" not in html
+        assert "<td>Aircraft stories</td>" in html
+

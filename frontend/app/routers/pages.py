@@ -154,14 +154,17 @@ async def aircraft_detail(request: Request, icao24: str):
 @router.get("/health", response_class=HTMLResponse)
 async def health_page(request: Request):
     """Observability dashboard page."""
-    health = await api_client.get_health()
+    health, ai = await asyncio.gather(api_client.get_health(), api_client.get_ai_stats())
 
     return templates.TemplateResponse(
         request,
         "health.html",
         {
             "health": health,
+            "ai": ai,
+            "llm_label": settings.llm_label,
             "grafana_url": settings.grafana_url,
+            "vcf_operations_url": settings.vcf_operations_url,
         },
     )
 

@@ -137,7 +137,9 @@ spec:
       containers:
         - name: app-user
           image: postgres:17-alpine
-          command: ["sh", "-c", "exec psql -h \"$(cat /shared/address)\" -v ON_ERROR_STOP=1 -f /scripts/setup.sql"]
+          # By the name the certificate carries, at the address DSM gave: libpq connects to
+          # hostaddr and checks the certificate against host.
+          command: ["sh", "-c", "exec psql \"host=postgres hostaddr=$(cat /shared/address)\" -v ON_ERROR_STOP=1 -f /scripts/setup.sql"]
           env:
             - {name: PGUSER, value: pgadmin}
             - {name: PGDATABASE, value: planespotter}
@@ -146,7 +148,7 @@ spec:
                 secretKeyRef:
                   name: pg-planespotter
                   key: password
-            # DSM's certificates do not name the address, so verify-ca.
+            # verify-full once the certificate is shown to carry the name postgres.
             - {name: PGSSLMODE, value: verify-ca}
             - {name: PGSSLROOTCERT, value: /db/ca.crt}
           resources:

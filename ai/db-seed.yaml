@@ -37,8 +37,9 @@ spec:
             - sh
             - -c
             - psql -v ON_ERROR_STOP=1 -q -f /docker-entrypoint-initdb.d/01-init.sql && python3 /import.py
-          # libpq's own variables, which psql and the import script both read. verify-ca because
-          # DSM does not support verify-full.
+          # libpq's own variables, which psql and the import script both read: the host is the
+          # Service postgres, the name the certificate carries, so verify-full once the
+          # certificate is shown to carry it.
           env:
             - name: PGHOST
               valueFrom:

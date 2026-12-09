@@ -32,6 +32,10 @@ spec:
                   key: password
             - name: DATABASE_SSL_ROOT_CERT
               value: /etc/planespotter/db/ca.crt
+            # verify-full once the database's certificate is shown to carry the name postgres,
+            # which clusters/planespotter/postgres.yaml lists.
+            - name: DATABASE_SSLMODE
+              value: verify-ca
             # No SSL_CERT_FILE for the model endpoint's CA: httpx opens that file whenever the
             # variable is set, for every client, so a missing pais Secret would break the status
             # page too.

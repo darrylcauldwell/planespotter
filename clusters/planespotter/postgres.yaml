@@ -1,8 +1,8 @@
 # Planespotter's PostgreSQL database, from Data Services Manager (DSM). DSM
 # reports its address in status.connection and writes the Secret
 # pg-planespotter beside it, with the keys password and ca.crt. The seed Job
-# and the api-server connect to databaseName planespotter as pgadmin, with
-# sslmode=verify-ca.
+# and the api-server connect to databaseName planespotter as its own user,
+# planespotter, by the name postgres, checking DSM's certificate against ca.crt.
 apiVersion: databases.dataservices.vmware.com/v1alpha1
 kind: PostgresCluster
 metadata:
@@ -10,6 +10,11 @@ metadata:
 spec:
   version: "17"
   databaseName: planespotter
+  # The name clients connect by, which DSM puts in the certificate's SAN and CN, so a client can
+  # check the name as well as the CA (sslmode=verify-full): the Service postgres in
+  # planespotter-01, and the host the database-setup hook names beside the address.
+  dnsNames:
+    - postgres
   adminUsername: pgadmin
   # One node, no replica.
   replicas: 0

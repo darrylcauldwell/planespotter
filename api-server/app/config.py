@@ -14,6 +14,9 @@ class Settings(BaseSettings):
     # The CA certificate that signed the database server's certificate. Set, the connection uses
     # TLS and checks the server against it; unset, the connection is plain.
     database_ssl_root_cert: str | None = None
+    # verify-full checks the certificate names the host connected to; verify-ca checks only that
+    # the CA signed it.
+    database_sslmode: str = "verify-full"
 
     # Redis
     redis_host: str = "localhost"

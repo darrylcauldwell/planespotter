@@ -1,14 +1,16 @@
-# Fluent Bit on planespotter-01, from the VKS add-on: it sends the cluster's
-# container logs, kubelet and containerd journal and auth log to the lab's VCF
-# Operations for Logs as syslog over TLS, under the cluster's name, as the
-# lab's build does for its shared-services cluster. Its values are the
-# AddonConfig below, made before the install (sync waves 1 and 2) and named by
-# the install's addonConfigNameTemplate, so its first render has them. The
-# Supervisor refuses a fixed template on an install that selects by a label
-# many clusters could carry, so it selects the one cluster by name, and its
-# values name that cluster. The release is the one the shared-services cluster
-# runs, and is pinned, since a ClusterAddon does not move to a newer release
-# by itself.
+# Fluent Bit on every cluster in this namespace with the label, from the VKS
+# add-on: it sends the cluster's container logs, kubelet and containerd journal
+# and auth log to the lab's VCF Operations for Logs as syslog over TLS, as the
+# lab's build does for its shared-services cluster. The release is the one the
+# shared-services cluster runs, and is pinned, since a ClusterAddon does not
+# move to a newer release by itself.
+#
+# A cluster's values are the AddonConfig named <cluster>-fluent-bit, which the
+# install takes as that cluster's config; made before the install (sync waves
+# 1 and 2), its first render has them. They name the cluster, so another
+# cluster with the label needs its own. The install sets no
+# addonConfigNameTemplate: the Supervisor refuses a fixed one on an install
+# that selects by label.
 apiVersion: addons.kubernetes.vmware.com/v1alpha1
 kind: AddonConfig
 metadata:
@@ -17,6 +19,11 @@ metadata:
     argocd.argoproj.io/sync-wave: "1"
     clusteraddon.addons.kubernetes.vmware.com/owned-for-deletion: "true"
 spec:
+  # The pinned release's definition, as the shared-services cluster's config
+  # names it.
+  addonConfigDefinitionRef:
+    name: fluent-bit.kubernetes.vmware.com.5.1.2---vmware.2-vks.1
+    namespace: vmware-system-vks-public
   values:
     namespace: tanzu-system-logging
     fluent_bit:
@@ -75,10 +82,9 @@ spec:
   releaseFilter:
     ref:
       name: fluent-bit.kubernetes.vmware.com.5.1.2-vmware.2-vks.1
-  addonConfigNameTemplate: planespotter-01-fluent-bit
   crossNamespaceSelection: Blocked
   stopMatchingBehavior: Delete
   clusters:
     - selector:
         matchLabels:
-          cluster.x-k8s.io/cluster-name: planespotter-01
+          addons.kubernetes.vmware.com/fluent-bit: enabled

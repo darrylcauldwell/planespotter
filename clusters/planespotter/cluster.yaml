@@ -9,8 +9,10 @@ kind: Cluster
 metadata:
   name: planespotter-01
   labels:
-    # external-secrets.yaml installs its add-on on clusters with this label.
+    # external-secrets.yaml and fluent-bit.yaml install their add-ons on
+    # clusters with these labels.
     addons.kubernetes.vmware.com/external-secrets: enabled
+    addons.kubernetes.vmware.com/fluent-bit: enabled
 spec:
   clusterNetwork:
     serviceDomain: cluster.local

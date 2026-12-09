@@ -66,10 +66,13 @@ kubectl logs -n planespotter -l app=adsb-sync
 kubernetes/
 ├── kustomization.yaml      # Main Kustomize config
 ├── namespace.yaml          # planespotter namespace
+├── base/
+│   └── kustomization.yaml  # The same resources, for an overlay to build on
 ├── database/
-│   ├── deployment.yaml     # PostgreSQL StatefulSet
+│   ├── deployment.yaml     # PostgreSQL Deployment
 │   ├── service.yaml        # ClusterIP service
 │   ├── configmap.yaml      # Database config
+│   ├── secret.yaml         # Database password
 │   └── pvc.yaml            # Persistent volume claim
 ├── cache/
 │   ├── deployment.yaml     # Valkey deployment
@@ -77,11 +80,13 @@ kubernetes/
 ├── api-server/
 │   ├── deployment.yaml     # API server deployment
 │   ├── service.yaml        # ClusterIP service
-│   └── configmap.yaml      # Environment config
+│   ├── configmap.yaml      # Environment config
+│   └── secret.yaml         # Database password
 ├── frontend/
 │   ├── deployment.yaml     # Frontend deployment
-│   ├── service.yaml        # LoadBalancer/NodePort
-│   └── configmap.yaml      # Environment config
+│   ├── service.yaml        # ClusterIP service, port 80
+│   ├── configmap.yaml      # Environment config
+│   └── ingress.yaml        # ingress-nginx Ingress for planespotter.local
 └── adsb-sync/
     ├── deployment.yaml     # Sync service deployment
     └── configmap.yaml      # Sync configuration
@@ -111,7 +116,9 @@ images:
 
 ### Environment Variables
 
-Configuration is managed via ConfigMaps. Edit the configmap.yaml in each service folder to adjust settings.
+Configuration is managed via ConfigMaps. Edit the configmap.yaml in each service folder to adjust settings. The database password is in the Secrets `postgres-secret` and `api-server-secret`.
+
+The manifests run no language model, so Ask Planespotter and the aircraft descriptions answer 503. To turn them on, set `LLM_BASE_URL` in `api-server/configmap.yaml` to an OpenAI-compatible server; [ai/llm.yaml](../ai/llm.yaml) runs llama.cpp in the cluster.
 
 ## Accessing the Application
 
@@ -119,7 +126,7 @@ Configuration is managed via ConfigMaps. Edit the configmap.yaml in each service
 
 ```bash
 # Frontend
-kubectl port-forward -n planespotter svc/frontend 8080:8080
+kubectl port-forward -n planespotter svc/frontend 8080:80
 
 # API Server (for debugging)
 kubectl port-forward -n planespotter svc/api-server 8000:8000
@@ -127,43 +134,51 @@ kubectl port-forward -n planespotter svc/api-server 8000:8000
 
 ### LoadBalancer (Cloud)
 
-If your cluster supports LoadBalancer services:
+The frontend's Service is ClusterIP. If your cluster supports LoadBalancer services:
 
 ```bash
+kubectl patch svc -n planespotter frontend -p '{"spec":{"type":"LoadBalancer"}}'
 kubectl get svc -n planespotter frontend
 # Note the EXTERNAL-IP
 ```
 
 ### Ingress (Production)
 
-For production, configure an Ingress resource:
+The manifests include an Ingress, `frontend/ingress.yaml`, for ingress-nginx at `planespotter.local`. Set its host and `ingressClassName` for your cluster:
 
 ```yaml
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
-  name: planespotter
+  name: frontend-ingress
   namespace: planespotter
+  annotations:
+    nginx.ingress.kubernetes.io/rewrite-target: /
 spec:
+  ingressClassName: nginx
   rules:
-    - host: planespotter.example.com
-      http:
-        paths:
-          - path: /
-            pathType: Prefix
-            backend:
-              service:
-                name: frontend
-                port:
-                  number: 8080
+  - host: planespotter.local
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: frontend
+            port:
+              number: 80
 ```
+
+The VCF overlay replaces it with an Ingress for Avi (`avi-lb`), with TLS from cert-manager: [ai/ingress.yaml](../ai/ingress.yaml).
 
 ## Health Checks
 
-All deployments include health checks:
+The deployments include health checks:
 
-- **Liveness Probe**: `/health` - Restarts pod if unhealthy
-- **Readiness Probe**: `/health/ready` - Removes from service if not ready
+- **API server**: liveness `/health`, which restarts the pod if unhealthy; readiness `/health/ready`, which removes it from service until the database and cache answer
+- **Frontend**: `/healthz` for both
+- **PostgreSQL** and **Valkey**: `pg_isready` and `valkey-cli ping`
+- **ADSB-Sync**: none
 
 ## Scaling
 
@@ -224,4 +239,19 @@ spec:
               app: valkey
       ports:
         - port: 6379
+    # The api-server finds both by name, so it needs DNS too.
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
 ```
+
+The connectivity page (`/connectivity`) probes each flow and shows whether a policy blocks the ones it should. The VCF overlay's policy is Antrea's, in three layers: vDefend guardrails that NSX pushes into the cluster, the app's own rules ([ai/antrea-policy.yaml](../ai/antrea-policy.yaml)), and a default deny ([ai/default-deny/](../ai/default-deny/)); [ai/README.md](../ai/README.md) describes them.

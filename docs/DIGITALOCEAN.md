@@ -74,6 +74,10 @@ cd /opt/planespotter
 ```bash
 sudo curl -fsSL -o docker-compose.yaml \
   https://raw.githubusercontent.com/darrylcauldwell/planespotter/master/docker-compose.ghcr.yaml
+
+# The Prometheus, Grafana, Loki and Promtail config the compose file mounts from ./monitoring
+curl -fsSL https://github.com/darrylcauldwell/planespotter/archive/refs/heads/master.tar.gz \
+  | sudo tar -xzf - --strip-components=1 planespotter-master/monitoring
 ```
 
 #### 4. Configure Environment (Optional)
@@ -83,6 +87,7 @@ Create a `.env` file for custom settings:
 ```bash
 sudo tee .env << 'EOF'
 POSTGRES_PASSWORD=your-secure-password-here
+GRAFANA_ADMIN_PASSWORD=your-grafana-password-here
 LOG_LEVEL=INFO
 EOF
 ```
@@ -123,7 +128,7 @@ sudo ufw enable
 sudo ufw status
 ```
 
-**Note:** Only ports 80 and 443 are exposed. The API (8000), database (5432), and cache (6379) remain internal.
+**Note:** The database (5432), cache (6379) and the monitoring ports other than Grafana's listen on 127.0.0.1 only. The frontend (8080), API (8000) and Grafana (3000) listen on every interface, and Docker's own firewall rules let published ports past UFW; to keep them off the internet, allow only 22, 80 and 443 in a DO Cloud Firewall.
 
 ## Exposing to the Public
 
@@ -160,8 +165,9 @@ server {
         proxy_set_header X-Forwarded-Proto $scheme;
     }
 
+    # No path after the port, so /api/v1/... reaches the API unchanged
     location /api/ {
-        proxy_pass http://127.0.0.1:8000/;
+        proxy_pass http://127.0.0.1:8000;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
@@ -334,8 +340,8 @@ sudo truncate -s 0 /var/log/*.log
 
 ## Security Recommendations
 
-1. **Change default password:** Set `POSTGRES_PASSWORD` in `.env`
-2. **Enable firewall:** Only expose necessary ports (80, 443, 22)
+1. **Change default passwords:** Set `POSTGRES_PASSWORD` and `GRAFANA_ADMIN_PASSWORD` in `.env`
+2. **Enable firewall:** Only expose necessary ports (80, 443, 22), in a DO Cloud Firewall, since Docker's published ports bypass UFW
 3. **Keep updated:** Regularly update OS and Docker images
 4. **Use SSH keys:** Disable password authentication
 5. **Enable backups:** Use DO's backup feature or manual backups

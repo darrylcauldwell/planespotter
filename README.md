@@ -7,17 +7,19 @@ A microservices demo application for tracking aircraft using real-time ADS-B dat
 ```
 Browser → Frontend (8080) → API Server (8000) → PostgreSQL (5432)
                                              → Valkey (6379) ← ADSB-Sync → OpenSky API
+                                             → Language model (8080)
 ```
 
 ### Services
 
 | Service | Technology | Description |
 |---------|------------|-------------|
-| **Frontend** | FastAPI + Jinja2 + Bootstrap 5 | Web interface for searching and viewing aircraft |
+| **Frontend** | FastAPI + Jinja2 + Tailwind CSS | Web interface for searching and viewing aircraft |
 | **API Server** | FastAPI + SQLAlchemy 2.0 | REST API for aircraft data |
 | **ADSB-Sync** | Python asyncio + httpx | Polls OpenSky Network for live positions |
-| **Database** | PostgreSQL 15 | Aircraft metadata from OpenSky dataset |
+| **Database** | PostgreSQL 17 | Aircraft metadata from OpenSky dataset |
 | **Cache** | Valkey 8 | Real-time aircraft position cache |
+| **Language model** | llama.cpp server, Qwen3 4B | OpenAI-compatible model behind Ask Planespotter and the aircraft descriptions; optional |
 
 ## Quick Start
 
@@ -36,14 +38,16 @@ docker-compose up --build
 # Frontend: http://localhost:8080
 # API Docs: http://localhost:8000/docs
 # Language model (OpenAI API): http://localhost:8088/v1
+# Grafana: http://localhost:3000
 ```
 
 The first start also fetches the 2.5 GB model behind the AI features into the `llm_models`
 volume; later starts reuse it. The model runs on processor cores and needs about 5 GB of the
 Docker VM's memory.
 
-For the AI features on VCF, with the app on VKS, the model on Private AI Services and the
-database on Data Services Manager, see [ai/README.md](ai/README.md).
+For the AI features on VCF, with the app on VKS, the model as llama.cpp in the app's namespace
+until Private AI Services can serve it, and the database on Data Services Manager, see
+[ai/README.md](ai/README.md).
 
 ### Kubernetes Deployment
 
@@ -63,9 +67,12 @@ kubectl get pods -n planespotter
 
 ## Features
 
-- **Aircraft Search**: Search by registration, ICAO24, manufacturer, model, operator, or owner
+- **Aircraft Search**: Search by registration, ICAO24, manufacturer, model, operator, owner, or whether it is airborne
+- **Ask Planespotter**: Ask in plain English; the language model fills in the search filters
+- **Aircraft Descriptions**: A short plain-English description of an aircraft, streamed from the language model
 - **Live Position Tracking**: View real-time position data for airborne aircraft
-- **Health Dashboard**: Monitor the status of all microservices
+- **Observability** (`/health`): The status of every service and the language model's measured times and tokens, beside the Grafana dashboards docker-compose runs, or a link to VCF Operations on VCF
+- **Connectivity** (`/connectivity`): Probes each service's flows, judges each against its allow or deny policy, and on Kubernetes with Antrea names the rule that decides it
 - **Auto-generated API Docs**: Interactive Swagger UI at `/docs`
 
 ## API Endpoints
@@ -79,6 +86,10 @@ kubectl get pods -n planespotter
 | GET | `/health` | Liveness probe |
 | GET | `/health/ready` | Readiness probe |
 | GET | `/api/v1/health` | Detailed health status |
+| GET | `/api/v1/connectivity` | Probe each flow from the API server and ADSB-Sync, with its policy |
+| POST | `/api/v1/connectivity/enforcement` | Name the Antrea rule that decides each flow, through Traceflows (Kubernetes only) |
+| GET | `/api/v1/ai/stats` | The language model's answers, times and tokens by feature, since the API server started |
+| GET | `/metrics` | Prometheus metrics |
 
 ## Configuration
 
@@ -100,12 +111,30 @@ kubectl get pods -n planespotter
 | LLM_MODEL | default | Model name sent with each request; llama.cpp ignores it, Private AI Services and OpenAI route by it |
 | LLM_API_KEY | *(unset)* | Bearer token, for servers that need one |
 | LLM_TIMEOUT | 120 | Seconds to wait for the model |
+| FRONTEND_HOST | frontend | Frontend host the status page checks, on port 8080 |
+| ADSB_SYNC_HOST | adsb-sync | ADSB-Sync host, for the status page and ADSB-Sync's own connectivity probes |
+| ADSB_SYNC_PORT | 9090 | ADSB-Sync's metrics port |
+| POSTGRES_EXPORTER_HOST | postgres-exporter | Host the status page checks on port 9187; empty leaves the check out |
+| VALKEY_EXPORTER_HOST | valkey-exporter | Host the status page checks on port 9121; empty leaves the check out |
+| DEBUG | false | Logs every SQL statement |
+| LOG_LEVEL | INFO | Logging level |
 
 **Frontend:**
 | Variable | Default | Description |
 |----------|---------|-------------|
 | API_SERVER_URL | http://localhost:8000 | API server URL |
 | AI_TIMEOUT | 150 | Seconds to wait for the AI features; keep it above the API server's `LLM_TIMEOUT` |
+| GRAFANA_URL | http://localhost:3000 | Grafana, whose dashboards the observability page embeds |
+| VCF_OPERATIONS_URL | *(unset)* | Set, the observability page links to VCF Operations in place of Grafana |
+| DATABASE_HOST | *(unset)* | Connectivity page only: the database, which a policy should deny the frontend. Unset leaves the probe out |
+| DATABASE_PORT | 5432 | Its port |
+| REDIS_HOST | *(unset)* | Connectivity page only: Valkey, which a policy should deny the frontend. Unset leaves the probe out |
+| REDIS_PORT | 6379 | Its port |
+| LLM_BASE_URL | *(unset)* | Connectivity page only: the language model, which a policy should deny the frontend. Unset leaves the probe out |
+| LLM_LABEL | *(unset)* | What the connectivity page calls the model, such as `llama.cpp, in the cluster` |
+| INGRESS_PATH | *(unset)* | The hops between the browser and the frontend, which the connectivity page draws, as `<name>\|<role>` separated by commas. Unset, the browser reaches the frontend directly |
+| EDGE_FIREWALL_FILE | *(unset)* | A JSON file the platform writes with the gateway firewall rules one of those hops holds for the app's address, read at each request. Unset or absent, no hop shows rules |
+| LOG_LEVEL | INFO | Logging level |
 
 **ADSB-Sync:**
 | Variable | Default | Description |
@@ -114,6 +143,15 @@ kubectl get pods -n planespotter
 | REDIS_PORT | 6379 | Redis port |
 | POLL_INTERVAL | 30 | Seconds between OpenSky polls |
 | REDIS_TTL | 60 | Position data TTL in seconds |
+| MAX_BACKOFF | 300 | Most seconds between polls after failed fetches; the wait doubles from `POLL_INTERVAL` |
+| METRICS_PORT | 9090 | Port for `/metrics` and its connectivity probes, `/connectivity` |
+| DATABASE_HOST | *(unset)* | Connectivity page only: the database, which a policy should deny ADSB-Sync. Unset leaves the probe out |
+| DATABASE_PORT | 5432 | Its port |
+| LLM_BASE_URL | *(unset)* | Connectivity page only: the language model, which a policy should deny ADSB-Sync. Unset leaves the probe out |
+| LOG_LEVEL | INFO | Logging level |
+
+Anonymous OpenSky access is rate limited, so docker-compose and the VCF overlay poll every 30
+minutes: `POLL_INTERVAL` 1800, `REDIS_TTL` 2100 and `MAX_BACKOFF` 1800.
 
 ## Data Source
 
@@ -135,8 +173,16 @@ planespotter/
 ├── adsb-sync/           # OpenSky → Redis sync service
 ├── db-install/          # PostgreSQL with data import
 ├── kubernetes/          # Kubernetes Kustomize manifests
+├── ai/                  # VCF overlay: the app and its model on VKS, its database on DSM
+├── clusters/            # The VKS cluster and DSM database the lab's Argo CD applies
+├── builds/              # Tekton pipelines that build the images in the lab
+├── promotion/           # Kargo promotion of each build, through a pull request
+├── buildpacks/          # The app built by Cloud Native Buildpacks
+├── monitoring/          # Prometheus, Grafana, Loki and Promtail config for docker-compose
+├── scripts/             # Digital Ocean droplet setup
 ├── docs/                # Architecture documentation
 ├── docker-compose.yaml  # Local development setup
+├── docker-compose.ghcr.yaml  # From published images, for a Digital Ocean droplet
 └── README.md
 ```
 
@@ -149,7 +195,7 @@ pip install -r requirements-test.txt
 pytest -v --cov=app
 
 # Run frontend tests
-cd frontend
+cd ../frontend
 pip install -r requirements-test.txt
 pytest -v --cov=app
 ```
@@ -157,9 +203,15 @@ pytest -v --cov=app
 ## CI/CD
 
 The project uses GitHub Actions for continuous integration:
-- **Tests**: Run on every push and pull request
-- **Build**: Container images built and pushed to GitHub Container Registry
+- **Tests**: Run on every push and pull request to `master` or `main`
+- **Build**: On a push to `master`, container images built for amd64 and arm64 and pushed to GitHub Container Registry
 - **Registry**: `ghcr.io/<owner>/planespotter/<service>`
+
+On VCF the lab builds this branch's images itself: Tekton, on the lab's shared-services cluster,
+builds each commit that changes a service and pushes the images to the lab's Harbor
+([builds/README.md](builds/README.md)), and promoting the build in Kargo opens a pull request
+that pins their digests in `ai/kustomization.yaml` ([promotion/](promotion/)). Merging it is the
+deploy.
 
 ## Communication Matrix
 
@@ -169,8 +221,12 @@ The project uses GitHub Actions for continuous integration:
 | Frontend | API Server | TCP/8000 | REST API calls |
 | API Server | PostgreSQL | TCP/5432 | Aircraft metadata |
 | API Server | Valkey | TCP/6379 | Live positions |
+| API Server | Language model | TCP/8080 | Ask Planespotter and aircraft descriptions |
+| API Server | ADSB-Sync | TCP/9090 | Status check and ADSB-Sync's connectivity probes |
+| API Server | Frontend | TCP/8080 | Status check |
 | ADSB-Sync | Valkey | TCP/6379 | Cache updates |
 | ADSB-Sync | OpenSky API | TCP/443 | Fetch positions |
+| Language model | Docker Hub | TCP/443 | Fetch the model on its first start |
 
 ## License
 

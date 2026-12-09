@@ -1,9 +1,10 @@
 # Planespotter with AI on VCF
 
-This overlay deploys Planespotter to a VKS cluster and connects it to two VCF services instead of
-running its own: a Private AI Services model endpoint answers Ask Planespotter and writes the
-aircraft descriptions, and a Data Services Manager PostgreSQL holds the aircraft data. Everything
-runs on processor cores, with no GPU.
+This overlay deploys Planespotter to a VKS cluster and connects it to a Data Services Manager
+PostgreSQL, which holds the aircraft data, instead of running its own. The language model that
+answers Ask Planespotter and writes the aircraft descriptions runs beside the app, as llama.cpp in
+this namespace, until a Private AI Services model endpoint can serve it. Everything runs on
+processor cores, with no GPU.
 
 | Piece | Where it runs | What it is |
 |---|---|---|
@@ -11,15 +12,18 @@ runs on processor cores, with no GPU.
 | `db-seed.yaml` | this namespace, on every sync | a Job that loads the OpenSky aircraft data into the database once |
 | the database | Data Services Manager | PostgreSQL 17: a `PostgresCluster` in a Supervisor namespace |
 | its password | the Secret Store | the key-value secret `planespotter-01-db`, which External Secrets reads |
-| the model | Private AI Services | Qwen3 4B on the llama.cpp engine: a `ModelEndpoint` in a Supervisor namespace |
+| the model | this namespace, on the cluster's `llm-pool` node | Qwen3 4B on llama.cpp ([llm.yaml](llm.yaml)), until a Private AI Services `ModelEndpoint` can serve it |
 
 Nothing in the application is specific to VCF. The api-server knows a database host and a model
 URL, so the same images run against docker-compose's Postgres and llama.cpp on a laptop.
 
 ## What it needs
 
-- A VKS cluster. The app's pods are small; the model runs in Private AI Services, not here.
+- A VKS cluster. The app's pods are small; the model's pod asks for three cores and 6 GiB, more
+  than a `best-effort-medium` worker offers.
   [../clusters/planespotter](../clusters/planespotter) builds it with what it needs:
+  - the `llm-pool` node, `best-effort-large`, where the model's pod lands
+  - a default StorageClass, for the model's volume
   - the Avi Kubernetes Operator, which VCF installs, as its ingress controller (`avi-lb`)
   - cert-manager, with a ClusterIssuer named `lab-ca` that issues from the lab's CA
   - External Secrets, and the vault-injector add-on VKS installs in every cluster
@@ -29,28 +33,31 @@ URL, so the same images run against docker-compose's Postgres and llama.cpp on a
   the lab's root CA, which signed Harbor's certificate. Outbound HTTPS from the cluster to
   `opensky-network.org`, and, while the model runs here, to Docker Hub's `auth.docker.io`,
   `registry-1.docker.io` and `production.cloudfront.docker.com`.
-- From the cluster's pods, the database's address on port 5432 and the Private AI Services
-  address on 443. With DSM's network isolation on, a database admits only its organization's
-  SNAT address and DSM's own, so any other source needs an Extra Clients entry.
+- From the cluster's pods, the database's address on port 5432 and, once the model moves there,
+  the Private AI Services address on 443. With DSM's network isolation on, a database admits only
+  its organization's SNAT address and DSM's own, so any other source needs an Extra Clients entry.
 - In the cluster's Supervisor namespace, through VCF Automation's Cloud Consumption Interface:
-  - a DSM `PostgresCluster` at version 17 with `databaseName: planespotter`:
+  - a DSM `PostgresCluster` at version 17 with `databaseName: planespotter` and `dnsNames`
+    listing `postgres`, the name the app connects by:
     [../clusters/planespotter/postgres.yaml](../clusters/planespotter/postgres.yaml), which Argo
     CD applies with the cluster. Its infrastructure policy and storage policy are the platform's
     to patch in, since each build names them
   - the app user's password in the Secret Store, as the `KeyValueSecret` `planespotter-01-db`
     with the key `password`. The platform writes it, never Argo CD: the API ignores label
     selectors, so pruning would delete every key-value secret in the namespace
-  - a Private AI Services `ModelEndpoint` with engine `LlamaCPP` and routing name `qwen3-4b`,
-    serving the Qwen3 4B GGUF that docker-compose fetches (`ai/qwen3` at the digest in
-    `docker-compose.yaml`) after `vcf pais models push` has put it in the model gallery. Give
+  - once Private AI Services can serve the model, a `ModelEndpoint` with engine `LlamaCPP` and
+    routing name `qwen3-4b`, serving the Qwen3 4B GGUF that docker-compose fetches (`ai/qwen3`
+    at the digest in `docker-compose.yaml`) after `vcf pais models push` has put it in the model
+    gallery. Give
     llama.cpp `--reasoning off` among its arguments: Qwen3 otherwise thinks aloud before every
     answer. docker-compose also passes `--ctx-size 8192 --parallel 2`.
 
 ## Build the images
 
 The lab builds them: [../builds](../builds) watches this branch, and for each commit that changes
-a service it builds the four images from their Dockerfiles, pushes them to the lab's Harbor and
-opens a pull request that pins their digests in [kustomization.yaml](kustomization.yaml). Merging
+a service or the build it builds the four images from their Dockerfiles and pushes them to the
+lab's Harbor. Promoting the build to the Stage `lab` in Kargo ([../promotion](../promotion)) opens
+a pull request that pins their digests in [kustomization.yaml](kustomization.yaml). Merging
 the pull request is the deploy. The overlay pins each image by digest, so the cluster runs what
 was built rather than whatever a tag points at when a pod starts.
 
@@ -69,6 +76,9 @@ database is in git:
 - **The password, here.** External Secrets reads the same key-value secret into the Secret
   `planespotter-db` ([secret-store.yaml](secret-store.yaml),
   [external-secrets.yaml](external-secrets.yaml)).
+- **TLS.** The api-server, the seed Job and `database-setup` connect by the name `postgres`, which
+  the PostgresCluster's `dnsNames` puts in the certificate, and check the certificate against
+  DSM's CA with `verify-ca`, until the lab proves `verify-full`.
 
 DSM's CA must carry a key usage: Python 3.13 refuses a CA certificate without one, although
 `psql` accepts it, so the seed Job would load the data and the api-server would still fail to
@@ -107,8 +117,9 @@ kubectl -n planespotter-ai get pods
 ## Open it
 
 The frontend is published at https://planespotter.workloads.lab.dreamfold.dev through Avi,
-which ends TLS with a certificate from the lab's CA ([ingress.yaml](ingress.yaml)). Point that
-name at the Ingress's address in the lab's DNS, and trust the lab's root CA in the browser.
+which ends TLS with a certificate from the lab's CA ([ingress.yaml](ingress.yaml)). Avi's DNS
+answers that name with the Ingress's address, and the lab's gateway forwards the `workloads`
+subzone to it; trust the lab's root CA in the browser.
 
 Before an audience, ask one question first. The first request makes the model read its
 instructions and examples, which takes several times longer than every request after it.
@@ -191,18 +202,18 @@ api-server has measured it since it started: answers by feature, their average t
 first words, and tokens read and written. Beside docker-compose it embeds the Grafana stack that
 runs there. Here there is none: the platform watches the app, so with `VCF_OPERATIONS_URL` set the
 page links to VCF Operations instead, which shows the cluster's nodes, the namespace and each pod
-and container, while VCF Operations for Logs holds the pods' logs, which the cluster's Fluent Bit
-sends. The lab turns pod and container monitoring on for the cluster.
+and container. The lab turns pod and container monitoring on for the cluster.
 
 ## Upgrade
 
-Commit a change to a service. The lab builds it and opens a pull request with the new digests;
-merge it, and Argo CD rolls the app out.
+Commit a change to a service. The lab builds it; promote the build to the Stage `lab` in Kargo,
+which opens a pull request with the new digests; merge it, and Argo CD rolls the app out.
 
 ## Change the model or where it runs
 
-- **Another model.** Create another `ModelEndpoint` and set `LLM_MODEL` in `model.env` to its
-  routing name. Private AI Services does not let an existing endpoint's fields change, so a new
-  llama.cpp argument also means a new endpoint.
-- **Another server.** Set `LLM_BASE_URL` in `model.env` to any OpenAI-compatible endpoint and give the `pais`
-  Secret its token. The application does not change.
+- **Another model.** While the model runs here, change `MODEL_REPOSITORY` and `MODEL_DIGEST` in
+  [llm.yaml](llm.yaml). On Private AI Services, create another `ModelEndpoint` and set
+  `LLM_MODEL` in `model.env` to its routing name. Private AI Services does not let an existing
+  endpoint's fields change, so a new llama.cpp argument also means a new endpoint.
+- **Another server.** Set `LLM_BASE_URL` in `model.env` to any OpenAI-compatible endpoint and
+  give the `pais` Secret its token. The application does not change.

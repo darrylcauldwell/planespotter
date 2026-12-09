@@ -1,16 +1,22 @@
 # OpenSky PostgreSQL Container
 
-A Docker image with a PostgreSQL database preloaded with aircraft metadata from the [OpenSky Network](https://opensky-network.org/).
+A Docker image with a PostgreSQL 17 database preloaded with aircraft metadata from the [OpenSky Network](https://opensky-network.org/).
 
 It automates the process of:
-- Downloading the latest `aircraftDatabase.csv`
+- Downloading the latest `aircraftDatabase.csv` when the image is built
 - Creating a PostgreSQL table for aircraft metadata
 - Loading the CSV into the database at container initialization
+
+On VCF the database is Data Services Manager's, and this image runs only as a seed Job
+([../ai/db-seed.yaml](../ai/db-seed.yaml)) for the schema, data file and import script it carries:
+`import.py` connects with libpq's `PG*` environment variables, and a run that finds the table
+already holding data does nothing.
 
 📦 Project Contents
 
 - `Dockerfile` — Builds a PostgreSQL image and loads data.
 - `init.sql` — SQL schema to create the `aircraft_metadata` table.
+- `import-data.sh` — Runs `import.py` at the container's first start.
 - `import.py` — Python script that imports the CSV into the database using `psycopg2` and `pandas`.
 
 ## Data Source
@@ -22,18 +28,18 @@ The metadata is pulled from the official OpenSky dataset:
 Fields include:
 - `icao24` (hex ID)
 - `registration` (tail number)
-- `model`, `manufacturer`, `typecode`
-- `operator`, `callsign`, `built`, `adsb`, `acars`, etc.
+- `model`, `manufacturername`, `typecode`
+- `operator`, `operatorcallsign`, `owner`, `built`, `adsb`, `acars`, etc.
 
 
 ## 🐳 Build & Run
 
 ```bash
-docker buildx build --platform linux/amd64,linux/arm64 -t ghcr.io/darrylcauldwell/adsb-db:latest --push .
+docker buildx build --platform linux/amd64,linux/arm64 -t ghcr.io/darrylcauldwell/planespotter/db-install:latest --push .
 
-docker pull ghcr.io/darrylcauldwell/adsb-db:latest
+docker pull ghcr.io/darrylcauldwell/planespotter/db-install:latest
 
-docker run -d --network adsb --name adsb-db -p 5432:5432 ghcr.io/darrylcauldwell/adsb-db:latest
+docker run -d --name adsb-db -p 5432:5432 ghcr.io/darrylcauldwell/planespotter/db-install:latest
 
 docker exec -it adsb-db /usr/bin/psql -U postgres -c "SELECT COUNT(*) FROM aircraft_metadata;"
 ```

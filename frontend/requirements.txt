@@ -2,7 +2,11 @@
 # pins, so a range here would leave the package out of it.
 fastapi==0.162.0
 uvicorn[standard]==0.54.0
-jinja2==3.1.6
+# DEMO VULNERABILITY (branch demo/waf-xss): pinned back from 3.1.6 so Harbor's scan
+# flags CVE-2024-34064 (reflected XSS in the xmlattr filter) and CVE-2025-27516. Paired
+# with the deliberately unsafe render in search.html, this is the WAF/patch demo's
+# "found" signal. The fix is to restore 3.1.6 and the escaped render. Never promote.
+jinja2==3.1.3
 httpx==0.28.1
 pydantic-settings==2.16.1
 python-multipart==0.0.32

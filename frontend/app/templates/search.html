@@ -11,6 +11,14 @@
     </div>
 </div>
 
+{# DEMO VULNERABILITY (branch demo/waf-xss): echoes the raw query with autoescaping off,
+   so ?ask=<script>...</script> is reflected unescaped. This is the reflected XSS the WAF
+   blocks by signature, and it pairs with the old Jinja2 pin in requirements.txt. The fix
+   is to drop this block (the normal, escaped {{ ask }} in the form below is enough). Never promote. #}
+{% if ask %}
+<p class="text-sm text-[var(--ps-text-muted)] mb-4">Showing results for: {{ ask | safe }}</p>
+{% endif %}
+
 <div class="card mb-4">
     <div class="card-header">
         <i class="bi bi-stars mr-2"></i>Ask Planespotter

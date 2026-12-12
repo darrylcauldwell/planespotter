@@ -1,9 +1,10 @@
-# Antrea's NSX integration on planespotter-01. NSX registers the cluster as an
-# Antrea container cluster, and vDefend policy written in NSX reaches it as
-# Antrea ClusterNetworkPolicies, beside the app's own rules in ai/.
+# Antrea's NSX integration and IPFIX flow export on planespotter-01. NSX
+# registers the cluster as an Antrea container cluster, and vDefend policy
+# written in NSX reaches it as Antrea ClusterNetworkPolicies, beside the app's
+# own rules in ai/.
 #
 # VKS makes an AddonConfig named <cluster>-antrea for every cluster; this is
-# that object with the value added. The Supervisor handles the NSX side, so no
+# that object with the values added. The Supervisor handles the NSX side, so no
 # address or credential is set here. Same wave as the cluster, so it comes up
 # with the integration on.
 apiVersion: addons.kubernetes.vmware.com/v1alpha1
@@ -15,4 +16,9 @@ metadata:
 spec:
   values:
     antreaNSX:
+      enable: true
+    # Antrea's own FlowExporter: antreaNSX makes NSX see the pods, antreaIPFIX
+    # ships their flows, so VCF Operations for Networks receives the cluster's
+    # pod flows. The Supervisor wires the collector, as it does the NSX side.
+    antreaIPFIX:
       enable: true

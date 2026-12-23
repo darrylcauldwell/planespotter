@@ -43,8 +43,12 @@ spec:
             annotations:
               run.tanzu.vmware.com/resolve-os-image: os-name=ubuntu,os-version=24.04
         # The language model's node: llama.cpp on CPU wants four cores and memory sized to the
-        # model, which the app's workers do not have. The model's pod asks for more than a
-        # best-effort-medium node offers, so it is placed here without a label or taint.
+        # model, which the app's workers do not have. Its label is what the model's pod selects.
+        # Its taint steers every other pod to the workers: left untainted, the node, the emptiest,
+        # drew the platform's add-ons (Avi's operator, the flow aggregator, the vault injector) until
+        # the model's three cores no longer fitted. PreferNoSchedule, not NoSchedule, so the
+        # DaemonSets that tolerate only the control plane's taints, VCF Operations' telegraf among
+        # them, still run here. A change to either replaces the node.
         - class: node-pool
           name: llm-pool
           replicas: 1
@@ -55,6 +59,14 @@ spec:
             overrides:
               - name: vmClass
                 value: best-effort-large
+              - name: node
+                value:
+                  labels:
+                    planespotter/pool: llm
+                  taints:
+                    - key: planespotter/pool
+                      value: llm
+                      effect: PreferNoSchedule
     variables:
       - name: vmClass
         value: best-effort-medium

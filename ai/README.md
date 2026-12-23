@@ -22,7 +22,8 @@ URL, so the same images run against docker-compose's Postgres and llama.cpp on a
 - A VKS cluster. The app's pods are small; the model's pod asks for three cores and 6 GiB, more
   than a `best-effort-medium` worker offers.
   [../clusters/planespotter](../clusters/planespotter) builds it with what it needs:
-  - the `llm-pool` node, `best-effort-large`, where the model's pod lands
+  - the `llm-pool` node, `best-effort-large`, which the model's pod selects by its label, and
+    whose taint steers other pods to the workers
   - a default StorageClass, for the model's volume
   - the Avi Kubernetes Operator, which VCF installs, as its ingress controller (`avi-lb`)
   - External Secrets, and the vault-injector add-on VKS installs in every cluster

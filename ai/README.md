@@ -76,7 +76,9 @@ database is in git:
   from the Secret Store, through the Supervisor's vault injector.
 - **The password, here.** External Secrets reads the same key-value secret into the Secret
   `planespotter-db` ([secret-store.yaml](secret-store.yaml),
-  [external-secrets.yaml](external-secrets.yaml)).
+  [external-secrets.yaml](external-secrets.yaml)), trusting the Secret Store by its self-signed
+  certificate, which the platform writes into the Secret `secret-store-ca` here before Argo CD
+  applies this overlay.
 - **TLS.** The api-server, the seed Job and `database-setup` connect by the name `postgres`, which
   the PostgresCluster's `dnsNames` puts in the certificate, and check the certificate against
   DSM's CA with `verify-ca`, until the lab proves `verify-full`.

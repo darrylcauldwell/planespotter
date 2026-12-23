@@ -70,10 +70,12 @@ spec:
               value: verify-ca
             - name: PGSSLROOTCERT
               value: /etc/planespotter/db/ca.crt
-          # The import holds the whole CSV in memory: 590 MiB at its peak in a local run.
+          # The import holds the whole CSV in memory: 590 MiB at its peak in a local run. Little CPU
+          # is held for it, so it fits beside the platform's add-ons on a worker, and with no CPU
+          # limit it uses what is idle.
           resources:
             requests:
-              cpu: 500m
+              cpu: 100m
               memory: 768Mi
             limits:
               memory: 1Gi

@@ -35,16 +35,16 @@ configMapGenerator:
 images:
 - name: planespotter-adsb-sync
   newName: harbor.apps.lab.dreamfold.dev/planespotter/adsb-sync
-  digest: sha256:b6e22fc761cf65e895d99bdf3266027556f73c870ca4712126adb2db52726844
+  digest: sha256:11ea726abd788325fed8da3cc4cd49f6cde30b2f62488c2c7fa45fe7333d69b7
 - name: planespotter-api
   newName: harbor.apps.lab.dreamfold.dev/planespotter/api-server
-  digest: sha256:8bf0abb539f57b5ee14b92f5475b28f48f01d511a027530cc772e5cae0918d43
+  digest: sha256:369d0f8e7904d8db50e93a04ac6e276dc8eee3a3756b00c63f60a7b9b74cc1d4
 - name: planespotter-db
   newName: harbor.apps.lab.dreamfold.dev/planespotter/db-install
-  digest: sha256:5f09c5c0b0824f0848a299345c51c5fca48014064ee210c9d11540d38bd31b75
+  digest: sha256:c1b81243d5d8573a61f47e0b4183a30144833b818b02fcd859c57b5ef226200e
 - name: planespotter-frontend
   newName: harbor.apps.lab.dreamfold.dev/planespotter/frontend
-  digest: sha256:40c7b87e3b4d7338af09f65339f8ed704de4c2a2c47e9e1a93befc5cfed0b5a3
+  digest: sha256:35250f9a5d3d015dbd68b48fc5708017deacee77951f227fb601dee50c9d3dd5
 patches:
 - path: services.yaml
   target: {kind: ConfigMap, name: api-server-config}

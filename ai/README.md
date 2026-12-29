@@ -3,7 +3,7 @@
 This overlay deploys Planespotter to a VKS cluster and connects it to a Data Services Manager
 PostgreSQL, which holds the aircraft data, instead of running its own. The language model that
 answers Ask Planespotter and writes the aircraft descriptions runs beside the app, as llama.cpp in
-this namespace, until a Private AI Services model endpoint can serve it. Everything runs on
+Private AI Services, through a model endpoint the lab's platform serves. Everything runs on
 processor cores, with no GPU.
 
 | Piece | Where it runs | What it is |
@@ -12,7 +12,7 @@ processor cores, with no GPU.
 | `db-seed.yaml` | this namespace, on every sync | a Job that loads the OpenSky aircraft data into the database once |
 | the database | Data Services Manager | PostgreSQL 17: a `PostgresCluster` in a Supervisor namespace |
 | its password | the Secret Store | the key-value secret `planespotter-01-db`, which External Secrets reads |
-| the model | this namespace, on the cluster's `llm-pool` node | Qwen3 4B on llama.cpp ([llm.yaml](llm.yaml)), until a Private AI Services `ModelEndpoint` can serve it |
+| the model | Private AI Services, on the Supervisor | Qwen3 4B Instruct 2507 on llama.cpp, a model endpoint the platform serves; [llm.yaml](llm.yaml) still runs Qwen3 4B in this namespace, unused, until it is retired |
 
 Nothing in the application is specific to VCF. The api-server knows a database host and a model
 URL, so the same images run against docker-compose's Postgres and llama.cpp on a laptop.
@@ -47,12 +47,11 @@ URL, so the same images run against docker-compose's Postgres and llama.cpp on a
   - the app user's password in the Secret Store, as the `KeyValueSecret` `planespotter-01-db`
     with the key `password`. The platform writes it, never Argo CD: the API ignores label
     selectors, so pruning would delete every key-value secret in the namespace
-  - once Private AI Services can serve the model, a `ModelEndpoint` with engine `LlamaCPP` and
-    routing name `qwen3-4b`, serving the Qwen3 4B GGUF that docker-compose fetches (`ai/qwen3`
-    at the digest in `docker-compose.yaml`) after `vcf pais models push` has put it in the model
-    gallery. Give
-    llama.cpp `--reasoning off` among its arguments: Qwen3 otherwise thinks aloud before every
-    answer. docker-compose also passes `--ctx-size 8192 --parallel 2`.
+- Private AI Services' model endpoint, which the platform serves and publishes at its name with a
+  certificate from the lab's CA, the local account's API token in the Secret Store as the
+  key-value secret `planespotter-01-pais` with the key `token`, which the platform mints and writes,
+  and that CA in the ConfigMap `planespotter-model-ca` in this namespace, which the platform
+  writes before Argo CD applies this overlay.
 
 ## Build the images
 
@@ -91,20 +90,21 @@ jsonpath='{.data.ca\.crt}' | base64 -d | openssl x509 -noout -ext keyUsage` prin
 
 ## The model
 
-Until Private AI Services can serve it, the model runs in this namespace: llama.cpp on CPU
-([llm.yaml](llm.yaml)), the same server build and Qwen3 4B GGUF as docker-compose, on
-planespotter-01's `llm-pool` node (`best-effort-large`, four cores). `LLM_BASE_URL` in
-[model.env](model.env) points at it, and the first start fetches the 2.5 GB model into the
-volume `llm-models`. Under the default deny ([default-deny/](default-deny/)), the app's rule
-`llm-to-docker-hub` lets that fetch through, and the guardrails let the api-server, and only it,
-call the model.
+The model is Private AI Services' model endpoint: Qwen3 4B Instruct 2507 on llama.cpp, which has
+no reasoning mode, routed as `qwen/qwen3-4b-instruct-2507`. [model.env](model.env) names its
+OpenAI-compatible URL and that routing name. The api-server signs in with the local account's API
+token, which External Secrets reads from the Secret Store into the Secret `pais`
+([external-secrets.yaml](external-secrets.yaml)), and checks the endpoint's certificate against
+`LLM_CA_FILE`, the lab's root CA from the ConfigMap `planespotter-model-ca`, for that client
+alone: `SSL_CERT_FILE` would change every client's. Under the default deny
+([default-deny/](default-deny/)), the guardrails let the api-server, and only it, call the
+endpoint's address.
 
-To move to a Private AI Services model endpoint, set `LLM_BASE_URL` in `model.env` to
-`https://<Private AI Services address>/api/v1/compatibility/openai/v1` and put an API token in the
-Secret `pais`, key `token`: a local account's `pais-sc-…` token, or a VCF Automation API token.
-The api-server verifies the model endpoint against its own bundle of public CAs. Then take
-`llm.yaml` and its generator out of [kustomization.yaml](kustomization.yaml), `llm-to-docker-hub`
-out of [antrea-policy.yaml](antrea-policy.yaml), and `llm-pool` out of the cluster.
+The model ran in this namespace before: llama.cpp ([llm.yaml](llm.yaml)) with Qwen3 4B, on
+planespotter-01's `llm-pool` node (`best-effort-large`, four cores), and `LLM_BASE_URL` was
+`http://llm:8080/v1`. It still runs, unused, until `llm.yaml` and its generator leave
+[kustomization.yaml](kustomization.yaml), `llm-to-docker-hub` leaves
+[antrea-policy.yaml](antrea-policy.yaml), and `llm-pool` leaves the cluster.
 
 ## Deploy
 

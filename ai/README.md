@@ -12,19 +12,16 @@ processor cores, with no GPU.
 | `db-seed.yaml` | this namespace, on every sync | a Job that loads the OpenSky aircraft data into the database once |
 | the database | Data Services Manager | PostgreSQL 17: a `PostgresCluster` in a Supervisor namespace |
 | its password | the Secret Store | the key-value secret `planespotter-01-db`, which External Secrets reads |
-| the model | Private AI Services, on the Supervisor | Qwen3 4B Instruct 2507 on llama.cpp, a model endpoint the platform serves; [llm.yaml](llm.yaml) still runs Qwen3 4B in this namespace, unused, until it is retired |
+| the model | Private AI Services, on the Supervisor | Qwen3 4B Instruct 2507 on llama.cpp, a model endpoint the platform serves |
 
 Nothing in the application is specific to VCF. The api-server knows a database host and a model
 URL, so the same images run against docker-compose's Postgres and llama.cpp on a laptop.
 
 ## What it needs
 
-- A VKS cluster. The app's pods are small; the model's pod asks for three cores and 6 GiB, more
-  than a `best-effort-medium` worker offers.
+- A VKS cluster. The app's pods are small, so `best-effort-medium` workers suffice.
   [../clusters/planespotter](../clusters/planespotter) builds it with what it needs:
-  - the `llm-pool` node, `best-effort-large`, which the model's pod selects by its label, and
-    whose taint steers other pods to the workers
-  - a default StorageClass, for the model's volume
+  - a default StorageClass, for any claim that names none
   - the Avi Kubernetes Operator, which VCF installs, as its ingress controller (`avi-lb`)
   - External Secrets, and the vault-injector add-on VKS installs in every cluster
   - the Antrea–NSX adapter, enabled by an `AddonConfig` named `<cluster>-antrea` with
@@ -33,10 +30,9 @@ URL, so the same images run against docker-compose's Postgres and llama.cpp on a
   the lab's CA, which the lab's build writes before Argo CD applies this overlay.
 - The lab's Harbor, which holds the images [../builds](../builds) builds, and nodes that trust
   the lab's root CA, which signed Harbor's certificate. Outbound HTTPS from the cluster to
-  `opensky-network.org`, and, while the model runs here, to Docker Hub's `auth.docker.io`,
-  `registry-1.docker.io` and `production.cloudfront.docker.com`.
-- From the cluster's pods, the database's address on port 5432 and, once the model moves there,
-  the Private AI Services address on 443. With DSM's network isolation on, a database admits only
+  `opensky-network.org`.
+- From the cluster's pods, the database's address on port 5432 and the Private AI Services
+  address on 443. With DSM's network isolation on, a database admits only
   its organization's SNAT address and DSM's own, so any other source needs an Extra Clients entry.
 - In the cluster's Supervisor namespace, through VCF Automation's Cloud Consumption Interface:
   - a DSM `PostgresCluster` at version 17 with `databaseName: planespotter` and `dnsNames`
@@ -99,12 +95,6 @@ token, which External Secrets reads from the Secret Store into the Secret `pais`
 alone: `SSL_CERT_FILE` would change every client's. Under the default deny
 ([default-deny/](default-deny/)), the guardrails let the api-server, and only it, call the
 endpoint's address.
-
-The model ran in this namespace before: llama.cpp ([llm.yaml](llm.yaml)) with Qwen3 4B, on
-planespotter-01's `llm-pool` node (`best-effort-large`, four cores), and `LLM_BASE_URL` was
-`http://llm:8080/v1`. It still runs, unused, until `llm.yaml` and its generator leave
-[kustomization.yaml](kustomization.yaml), `llm-to-docker-hub` leaves
-[antrea-policy.yaml](antrea-policy.yaml), and `llm-pool` leaves the cluster.
 
 ## Deploy
 
@@ -214,9 +204,8 @@ which opens a pull request with the new digests; merge it, and Argo CD rolls the
 
 ## Change the model or where it runs
 
-- **Another model.** While the model runs here, change `MODEL_REPOSITORY` and `MODEL_DIGEST` in
-  [llm.yaml](llm.yaml). On Private AI Services, create another `ModelEndpoint` and set
-  `LLM_MODEL` in `model.env` to its routing name. Private AI Services does not let an existing
+- **Another model.** The platform serves it: a new `ModelEndpoint` in its Git, and `LLM_MODEL` in
+  `model.env` set to that endpoint's routing name. Private AI Services does not let an existing
   endpoint's fields change, so a new llama.cpp argument also means a new endpoint.
 - **Another server.** Set `LLM_BASE_URL` in `model.env` to any OpenAI-compatible endpoint and
   give the `pais` Secret its token. The application does not change.

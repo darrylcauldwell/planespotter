@@ -119,7 +119,7 @@ images:
 
 Configuration is managed via ConfigMaps. Edit the configmap.yaml in each service folder to adjust settings. The database password is in the Secrets `postgres-secret` and `api-server-secret`.
 
-The manifests run no language model, so Ask Planespotter and the aircraft descriptions answer 503. To turn them on, set `LLM_BASE_URL` in `api-server/configmap.yaml` to an OpenAI-compatible server; [ai/llm.yaml](../ai/llm.yaml) runs llama.cpp in the cluster.
+The manifests run no language model, so Ask Planespotter and the aircraft descriptions answer 503. To turn them on, set `LLM_BASE_URL` in `api-server/configmap.yaml` to an OpenAI-compatible server; the [ai](../ai) overlay points it at a Private AI Services model endpoint ([ai/model.env](../ai/model.env)).
 
 ## Accessing the Application
 

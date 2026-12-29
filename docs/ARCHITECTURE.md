@@ -86,7 +86,7 @@ Planespotter is a microservices application demonstrating modern cloud-native pa
 - **Port**: 8080 (docker-compose publishes it on 8088)
 - **Purpose**: OpenAI-compatible API behind Ask Planespotter and the aircraft descriptions
 - **Configuration**: the api-server's `LLM_BASE_URL`; any OpenAI-compatible server will do. Unset, the AI endpoints answer 503 and the rest of the app works
-- **On VCF**: llama.cpp in the app's namespace, on the cluster's `llm-pool` node, until a Private AI Services model endpoint can serve it
+- **On VCF**: a Private AI Services model endpoint, Qwen3 4B Instruct 2507 on llama.cpp, which the lab's platform serves
 
 ## Data Flow
 

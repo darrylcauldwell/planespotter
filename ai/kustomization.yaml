@@ -1,6 +1,6 @@
-# Planespotter with its AI features on VKS. The app runs here, and so, until a Private AI Services
-# model endpoint can serve it, does its language model (llm.yaml); its database is a Data
-# Services Manager PostgreSQL, so this namespace holds no database. It sits beside the buildpacks
+# Planespotter with its AI features on VKS. The app runs here; its language model is a Private AI
+# Services model endpoint (model.env), and its database a Data Services Manager PostgreSQL, so
+# this namespace holds neither. It sits beside the buildpacks
 # deployment, in a namespace of its own.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
@@ -12,12 +12,8 @@ resources:
 - db-seed.yaml
 - ingress.yaml
 - antrea-policy.yaml
-- llm.yaml
 - api-server-rbac.yaml
 configMapGenerator:
-- name: llm-fetch-model
-  files:
-  - fetch-model.sh
 - name: llm-config
   envs:
   - model.env

@@ -126,6 +126,19 @@ class TestLLMClient:
     def _client(handler) -> LLMClient:
         return LLMClient(transport=httpx.MockTransport(handler))
 
+    def test_trusts_the_model_ca_file_alone_when_one_is_set(self, llm_configured):
+        """Test the model's client verifies against LLM_CA_FILE when set, and the system store when not."""
+        with patch("app.services.llm.ssl.create_default_context", return_value="ctx") as ctx, \
+             patch("app.services.llm.httpx.AsyncClient") as client:
+            with patch.object(settings, "llm_ca_file", "/etc/planespotter/model/ca.crt"):
+                LLMClient()._http()
+            ctx.assert_called_once_with(cafile="/etc/planespotter/model/ca.crt")
+            assert client.call_args.kwargs["verify"] == "ctx"
+            with patch.object(settings, "llm_ca_file", None):
+                LLMClient()._http()
+            assert client.call_args.kwargs["verify"] is True
+            ctx.assert_called_once()
+
     async def test_sends_an_openai_request_and_validates_the_answer(self, llm_configured):
         """Test the request shape, the auth header, and the parsed answer."""
         seen = {}

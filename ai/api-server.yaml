@@ -1,7 +1,8 @@
 # The api-server's credentials for the platform services, none of them in git: planespotter-db
 # holds the database password (external-secrets.yaml), and planespotter-db-ca the CA that signed
 # the database's certificate, which the cluster's database-setup Job writes. The model endpoint's
-# API token is optional: without LLM_BASE_URL the AI features are off and pais need not exist.
+# API token (pais, external-secrets.yaml) and its CA (planespotter-model-ca, which the lab's build
+# writes) are optional: without LLM_BASE_URL the AI features are off and neither need exist.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -36,9 +37,9 @@ spec:
             # which clusters/planespotter/postgres.yaml lists.
             - name: DATABASE_SSLMODE
               value: verify-ca
-            # No SSL_CERT_FILE for the model endpoint's CA: httpx opens that file whenever the
-            # variable is set, for every client, so a missing pais Secret would break the status
-            # page too.
+            # The model endpoint's CA reaches the model's client alone, through LLM_CA_FILE in
+            # model.env, not SSL_CERT_FILE: httpx opens that file whenever the variable is set,
+            # for every client, so a missing CA would break the status page too.
             - name: LLM_API_KEY
               valueFrom:
                 secretKeyRef:
@@ -49,7 +50,16 @@ spec:
             - name: db-ca
               mountPath: /etc/planespotter/db
               readOnly: true
+            - name: model-ca
+              mountPath: /etc/planespotter/model
+              readOnly: true
       volumes:
         - name: db-ca
           configMap:
             name: planespotter-db-ca
+        # The lab's root CA, which signed Private AI Services' certificate; the lab's build writes
+        # it. Optional, so the pod starts while the model is still the llm pod here.
+        - name: model-ca
+          configMap:
+            name: planespotter-model-ca
+            optional: true

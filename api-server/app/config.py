@@ -28,6 +28,10 @@ class Settings(BaseSettings):
     llm_model: str = "default"
     llm_api_key: str | None = None
     llm_timeout: float = 120.0
+    # The CA that signed the model endpoint's certificate, for the model's client alone: unset,
+    # the system's trust store. SSL_CERT_FILE is not used for it, as httpx opens that file for
+    # every client whenever it is set.
+    llm_ca_file: str | None = None
 
     # Service discovery (for health checks & connectivity)
     frontend_host: str = "frontend"

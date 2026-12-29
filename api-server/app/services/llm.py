@@ -1,4 +1,5 @@
 import json
+import ssl
 import time
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
@@ -137,7 +138,8 @@ class LLMClient:
     def _http(self) -> httpx.AsyncClient:
         if not settings.llm_base_url:
             raise LLMNotConfigured("No language model is configured")
-        return httpx.AsyncClient(timeout=settings.llm_timeout, transport=self._transport)
+        verify = ssl.create_default_context(cafile=settings.llm_ca_file) if settings.llm_ca_file else True
+        return httpx.AsyncClient(timeout=settings.llm_timeout, transport=self._transport, verify=verify)
 
     @staticmethod
     def _url() -> str:

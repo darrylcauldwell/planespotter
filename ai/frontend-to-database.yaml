@@ -1,0 +1,22 @@
+# A developer's rule that would open the database to the frontend: egress from the frontend to any
+# address on PostgreSQL's port. It stays to show the security admin's guardrail holding: the
+# lab's vDefend rules drop every pod's flow to the database but the api-server's and the seed
+# Job's, and Antrea enforces them before any NetworkPolicy, so the connectivity page shows
+# frontend to database blocked by the vDefend guardrail, not by the default deny.
+#
+# A NetworkPolicy that selects a pod for egress isolates it there, so the frontend's other egress
+# must be allowed ahead of it: its call to the api-server by the guardrails, DNS by
+# antrea-policy.yaml.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: frontend-to-database
+spec:
+  podSelector:
+    matchLabels:
+      app: frontend
+  policyTypes: [Egress]
+  egress:
+    - ports:
+        - protocol: TCP
+          port: 5432

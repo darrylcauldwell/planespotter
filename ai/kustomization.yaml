@@ -12,6 +12,7 @@ resources:
 - db-seed.yaml
 - ingress.yaml
 - antrea-policy.yaml
+- frontend-to-database.yaml
 - api-server-rbac.yaml
 configMapGenerator:
 - name: llm-config

@@ -1,0 +1,22 @@
+# The app's cache: a standalone instance of VMware Tanzu for Valkey, which its operator runs. The
+# lab installs the operator on this cluster, watching this namespace; this directory holds only
+# the instance. In memory, with no volume: adsb-sync writes every position again on each poll, so
+# a restart loses nothing the next poll does not restore.
+#
+# Clients reach it at the Service valkey-headless, which the operator makes for a ClusterIP
+# instance. The lab's guardrails select the cache's pods by the label app: valkey, and the lab's
+# build checks that the operator gave them it.
+apiVersion: data.tanzu.vmware.com/v1
+kind: Valkey
+metadata:
+  name: valkey
+  annotations:
+    # The kind arrives with the operator, which is installed apart from this directory.
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  valkeyVersion:
+    name: valkey-9.1.3
+  resources:
+    instance:
+      requests: {cpu: 50m, memory: 128Mi}
+      limits: {cpu: 500m, memory: 256Mi}

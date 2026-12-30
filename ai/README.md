@@ -8,7 +8,8 @@ processor cores, with no GPU.
 
 | Piece | Where it runs | What it is |
 |---|---|---|
-| frontend, api-server, adsb-sync, Valkey | this VKS namespace, `planespotter-ai` | the app, from `../kubernetes` |
+| frontend, api-server, adsb-sync | this VKS namespace, `planespotter-ai` | the app, from `../kubernetes` |
+| the cache | this namespace | a standalone, in-memory VMware Tanzu for Valkey instance, which its operator runs ([valkey.yaml](valkey.yaml)) |
 | `db-seed.yaml` | this namespace, on every sync | a Job that loads the OpenSky aircraft data into the database once |
 | the database | Data Services Manager | PostgreSQL 17: a `PostgresCluster` in a Supervisor namespace |
 | its password | the Secret Store | the key-value secret `planespotter-01-db`, which External Secrets reads |
@@ -26,6 +27,10 @@ URL, so the same images run against docker-compose's Postgres and llama.cpp on a
   - External Secrets, and the vault-injector add-on VKS installs in every cluster
   - the Antrea–NSX adapter, enabled by an `AddonConfig` named `<cluster>-antrea` with
     `antreaNSX.enable: true` in the Supervisor namespace before the cluster is created
+- VMware Tanzu for Valkey's operator on the cluster, in `tanzu-for-valkey-on-kubernetes`, watching
+  this namespace, which the platform installs from its Harbor's copy of Broadcom's chart and
+  images; this overlay holds only the instance. The app connects to the Service the operator makes
+  for it, `valkey-headless`.
 - A TLS Secret, `frontend-tls`, in the app's namespace: a certificate for the app's name from
   the lab's CA, which the lab's build writes before Argo CD applies this overlay.
 - The lab's Harbor, which holds the images [../builds](../builds) builds, and nodes that trust
@@ -169,10 +174,11 @@ Antrea evaluates the layers in this order, and the first rule that matches a flo
   writes them through NSX's API, for this cluster's Antrea container cluster, with groups that
   select the app's pods by namespace and label and the database, the model and the load balancer
   by address.
-- **The app's rules** allow DNS for every pod; adsb-sync to OpenSky and the `llm` pod to Docker
-  Hub by name, which the guardrails cannot express because NSX's Antrea groups match namespaces,
+- **The app's rules** allow DNS for every pod; adsb-sync to OpenSky by name, which the guardrails
+  cannot express because NSX's Antrea groups match namespaces,
   pods, services and addresses, not domain names; the api-server's status checks of adsb-sync
-  and the frontend; and the api-server to the Kubernetes API, for the connectivity page's rules.
+  and the frontend; the api-server to the Kubernetes API, for the connectivity page's rules; and
+  the cache's operator, in its own namespace, to the cache's pods.
 - **The default deny** drops every other flow into or out of the namespace. It is a kustomize
   component that this overlay leaves out. The platform's Argo CD Application switches it on by
   naming it (`spec.source.kustomize.components: [default-deny]`), which the lab does by default,

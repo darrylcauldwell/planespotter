@@ -14,6 +14,7 @@ resources:
 - antrea-policy.yaml
 - frontend-to-database.yaml
 - api-server-rbac.yaml
+- valkey.yaml
 configMapGenerator:
 - name: llm-config
   envs:
@@ -97,6 +98,28 @@ patches:
     kind: Secret
     metadata:
       name: api-server-secret
+# The cache is VMware Tanzu for Valkey's instance (valkey.yaml): the manifests' community Valkey
+# goes, and adsb-sync, as the api-server does (services.yaml), connects to the Service the
+# operator makes.
+- target: {kind: Deployment, name: valkey}
+  patch: |-
+    $patch: delete
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      name: valkey
+- target: {kind: Service, name: valkey}
+  patch: |-
+    $patch: delete
+    apiVersion: v1
+    kind: Service
+    metadata:
+      name: valkey
+- target: {kind: ConfigMap, name: adsb-sync-config}
+  patch: |-
+    - op: replace
+      path: /data/REDIS_HOST
+      value: valkey-headless
 # The manifests' Ingress is written for ingress-nginx; ingress.yaml replaces it.
 - target:
     kind: Ingress
@@ -164,7 +187,7 @@ patches:
     - op: add
       path: /data/MAX_BACKOFF
       value: "1800"
-# The valkey image starts as root, which the "restricted" Pod Security Standard refuses.
+# The app's pods set no security context, which the "restricted" Pod Security Standard requires.
 - target:
     kind: Namespace
   patch: |-

@@ -138,3 +138,25 @@ spec:
       ports:
         - protocol: TCP
           port: 8080
+---
+# VMware Tanzu for Valkey's prerequisites ask for pod-to-pod communication, and its operator runs
+# in a namespace of its own, so the default deny would stop any connection the operator makes to
+# the cache's pods. Its documentation names no port, so the rule takes any.
+apiVersion: crd.antrea.io/v1beta1
+kind: NetworkPolicy
+metadata:
+  name: valkey-from-its-operator
+spec:
+  tier: application
+  priority: 10
+  appliedTo:
+    - podSelector:
+        matchLabels:
+          app: valkey
+  ingress:
+    - name: valkey-operator
+      action: Allow
+      from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: tanzu-for-valkey-on-kubernetes

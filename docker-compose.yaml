@@ -1,17 +1,31 @@
 services:
   postgres:
-    build: ./db-install
+    image: postgres:17
     ports:
       - "5432:5432"
     environment:
       POSTGRES_PASSWORD: postgres
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    # Over TCP, as the seed connects: the first start's temporary server listens only on the socket.
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      test: ["CMD-SHELL", "pg_isready -h localhost -U postgres"]
       interval: 10s
       timeout: 5s
       retries: 5
+
+  # Loads the OpenSky aircraft data into postgres, as the seed Job does on VCF; a second run finds
+  # the table full and does nothing.
+  db-seed:
+    build: ./db-install
+    environment:
+      PGHOST: postgres
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: postgres
+    depends_on:
+      postgres:
+        condition: service_healthy
 
   valkey:
     image: valkey/valkey:8-alpine
@@ -38,8 +52,8 @@ services:
       LOG_LEVEL: INFO
       LLM_BASE_URL: http://llm:8080/v1
     depends_on:
-      postgres:
-        condition: service_healthy
+      db-seed:
+        condition: service_completed_successfully
       valkey:
         condition: service_healthy
 

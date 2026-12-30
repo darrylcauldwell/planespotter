@@ -24,8 +24,8 @@ configMapGenerator:
 # (../builds): for each commit that changes a service it builds the images from their
 # Dockerfiles and pushes them to the lab's Harbor, and promoting the build in Kargo
 # (../promotion) opens a pull request that sets these lines. Merging it is the deploy. Anyone in
-# the lab may pull from Harbor, so the cluster needs no pull Secret. planespotter-db is Postgres
-# with the aircraft data and its import script; here only the seed job runs it.
+# the lab may pull from Harbor, so the cluster needs no pull Secret. planespotter-db is the seed:
+# the aircraft data, its schema and its import script, which the seed job runs.
 #
 # This file is laid out as Kargo writes it, its lists unindented and the images sorted by name,
 # with no comment inside the list, which Kargo would move: a promotion then changes only digests.
@@ -47,8 +47,8 @@ patches:
   target: {kind: ConfigMap, name: api-server-config}
 - path: api-server.yaml
   target: {kind: Deployment, name: api-server}
-# The database is Data Services Manager's. The manifests' own Postgres goes, with its volume
-# and settings, and so does api-server-secret: a database password kept in git. The Service
+# The database is Data Services Manager's. The manifests' own Postgres goes, with its volume,
+# settings and seed, and so does api-server-secret: a database password kept in git. The Service
 # postgres stays, without a selector: the cluster's database-setup Job writes the EndpointSlice
 # behind it.
 - target: {kind: Deployment, name: postgres}
@@ -83,6 +83,13 @@ patches:
     kind: Secret
     metadata:
       name: postgres-secret
+- target: {kind: Job, name: postgres-seed}
+  patch: |-
+    $patch: delete
+    apiVersion: batch/v1
+    kind: Job
+    metadata:
+      name: postgres-seed
 - target: {kind: Secret, name: api-server-secret}
   patch: |-
     $patch: delete

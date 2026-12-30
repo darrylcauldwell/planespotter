@@ -11,6 +11,7 @@ resources:
   - ../database/pvc.yaml
   - ../database/deployment.yaml
   - ../database/service.yaml
+  - ../database/seed-job.yaml
   # Cache
   - ../cache/deployment.yaml
   - ../cache/service.yaml

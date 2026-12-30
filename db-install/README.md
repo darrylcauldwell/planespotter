@@ -1,22 +1,27 @@
-# OpenSky PostgreSQL Container
+# OpenSky Database Seed
 
-A Docker image with a PostgreSQL 17 database preloaded with aircraft metadata from the [OpenSky Network](https://opensky-network.org/).
+An image that loads aircraft metadata from the [OpenSky Network](https://opensky-network.org/)
+into a PostgreSQL database it does not run: it carries `psql`, Python and the data, not a server.
 
-It automates the process of:
-- Downloading the latest `aircraftDatabase.csv` when the image is built
-- Creating a PostgreSQL table for aircraft metadata
-- Loading the CSV into the database at container initialization
+- The latest `aircraftDatabase.csv` is downloaded when the image is built.
+- Its command creates the `aircraft_metadata` table if it is missing and loads the CSV into it.
+- It connects with libpq's `PG*` environment variables, and a run that finds the table already
+  holding data does nothing, so it can run on every start or sync.
 
-On VCF the database is Data Services Manager's, and this image runs only as a seed Job
-([../ai/db-seed.yaml](../ai/db-seed.yaml)) for the schema, data file and import script it carries:
-`import.py` connects with libpq's `PG*` environment variables, and a run that finds the table
-already holding data does nothing.
+Where it runs:
+
+- **VCF:** the database is Data Services Manager's, and this image is the seed Job
+  ([../ai/db-seed.yaml](../ai/db-seed.yaml)).
+- **Docker Compose:** the `db-seed` service, against the stock `postgres:17` container
+  ([../docker-compose.yaml](../docker-compose.yaml)).
+- **Kubernetes:** the `postgres-seed` Job, against the stock `postgres:17` Deployment
+  ([../kubernetes/database/](../kubernetes/database/)).
 
 📦 Project Contents
 
-- `Dockerfile` — Builds a PostgreSQL image and loads data.
+- `Dockerfile` — Builds the seed image and downloads the data.
 - `init.sql` — SQL schema to create the `aircraft_metadata` table.
-- `import-data.sh` — Runs `import.py` at the container's first start.
+- `seed.sh` — The image's command: runs `init.sql`, then `import.py`.
 - `import.py` — Python script that imports the CSV into the database using `psycopg2` and `pandas`.
 
 ## Data Source
@@ -37,11 +42,12 @@ Fields include:
 ```bash
 docker buildx build --platform linux/amd64,linux/arm64 -t ghcr.io/darrylcauldwell/planespotter/db-install:latest --push .
 
-docker pull ghcr.io/darrylcauldwell/planespotter/db-install:latest
+docker run -d --name postgres -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:17
 
-docker run -d --name planespotter-db -p 5432:5432 ghcr.io/darrylcauldwell/planespotter/db-install:latest
+docker run --rm --link postgres -e PGHOST=postgres -e PGUSER=postgres -e PGPASSWORD=postgres \
+  ghcr.io/darrylcauldwell/planespotter/db-install:latest
 
-docker exec -it planespotter-db /usr/bin/psql -U postgres -c "SELECT COUNT(*) FROM aircraft_metadata;"
+docker exec -it postgres psql -U postgres -c "SELECT COUNT(*) FROM aircraft_metadata;"
 ```
 
 ## License

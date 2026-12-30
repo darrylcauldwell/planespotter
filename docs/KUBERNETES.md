@@ -73,7 +73,8 @@ kubernetes/
 │   ├── service.yaml        # ClusterIP service
 │   ├── configmap.yaml      # Database config
 │   ├── secret.yaml         # Database password
-│   └── pvc.yaml            # Persistent volume claim
+│   ├── pvc.yaml            # Persistent volume claim
+│   └── seed-job.yaml       # Job that loads the aircraft data
 ├── cache/
 │   ├── deployment.yaml     # Valkey deployment
 │   └── service.yaml        # ClusterIP service

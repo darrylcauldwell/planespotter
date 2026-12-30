@@ -1,29 +1,43 @@
-FROM postgres:17
+# Not the postgres image: the seed needs psql and Python, not a server, and that image's gosu is
+# built on Go 1.24.6, whose crypto/tls flaw CVE-2025-68121 Harbor's scan reports as Critical
+# (Dec 2026); gosu's maintainer does not rebuild for a flaw in code gosu never calls.
+FROM python:3.13-slim AS builder
 
-LABEL org.opencontainers.image.source="https://github.com/darrylcauldwell/planespotter"
-LABEL org.opencontainers.image.title="planespotter-db-install"
-LABEL org.opencontainers.image.description="Planespotter Database - PostgreSQL with OpenSky aircraft data"
-LABEL org.opencontainers.image.licenses="MIT"
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    gcc libc6-dev libpq-dev && \
+    rm -rf /var/lib/apt/lists/*
 
-ENV POSTGRES_PASSWORD=postgres
-ENV POSTGRES_DB=postgres
-
-# Install Python and dependencies for data import
 # The package index: a build on a network that blocks PyPI passes its mirror, and the mirror's
 # host when pip is not to verify its certificate.
 ARG PIP_INDEX_URL=https://pypi.org/simple
 ARG PIP_TRUSTED_HOST
+# psycopg2 built against Debian's libpq, not psycopg2-binary: that wheel bundles its own libpq
+# and the libraries under it, from AlmaLinux 8, which Debian's updates never reach.
+RUN pip install --no-cache-dir --prefix=/install psycopg2 pandas
+
+FROM python:3.13-slim
+
+LABEL org.opencontainers.image.source="https://github.com/darrylcauldwell/planespotter"
+LABEL org.opencontainers.image.title="planespotter-db-install"
+LABEL org.opencontainers.image.description="Planespotter Database Seed - OpenSky aircraft data for PostgreSQL"
+LABEL org.opencontainers.image.licenses="MIT"
+
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    python3 python3-pip curl && \
-    pip3 install --break-system-packages pandas psycopg2-binary && \
-    apt-get clean && rm -rf /var/lib/apt/lists/*
+    postgresql-client curl && \
+    rm -rf /var/lib/apt/lists/*
+
+COPY --from=builder /install /usr/local
 
 # Download the OpenSky aircraft database
 RUN mkdir -p /data && \
     curl -L -o /data/aircraftDatabase.csv \
     https://opensky-network.org/datasets/metadata/aircraftDatabase.csv
 
-# Copy initialization files
-COPY --chmod=644 init.sql /docker-entrypoint-initdb.d/01-init.sql
-COPY --chmod=644 import.py /import.py
-COPY --chmod=755 import-data.sh /docker-entrypoint-initdb.d/02-import-data.sh
+WORKDIR /seed
+COPY --chmod=644 init.sql import.py ./
+COPY --chmod=755 seed.sh ./
+
+RUN useradd -m -u 1000 appuser
+USER appuser
+
+CMD ["/seed/seed.sh"]

@@ -19,8 +19,7 @@ spec:
     spec:
       containers:
       - name: postgres
-        image: planespotter-db:latest
-        imagePullPolicy: IfNotPresent
+        image: postgres:17
         ports:
         - containerPort: 5432
           name: postgres

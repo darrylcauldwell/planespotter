@@ -2,9 +2,8 @@ import pandas as pd
 import psycopg2
 from psycopg2.extras import execute_values
 
-# Every connection setting comes from libpq's PG* environment variables. During the image's
-# first start none are set, so this connects over the Unix socket as postgres; run as a seed job
-# against another server, such as a Data Services Manager database, they name it.
+# Every connection setting comes from libpq's PG* environment variables, which name the server:
+# a Data Services Manager database on VCF, the postgres container or Deployment elsewhere.
 conn = psycopg2.connect("")
 cur = conn.cursor()
 

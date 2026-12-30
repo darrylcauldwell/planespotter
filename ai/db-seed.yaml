@@ -1,6 +1,6 @@
 # Loads the OpenSky aircraft data into the Data Services Manager database, which starts empty.
-# The image is the Dockerfile-built Postgres, used only for the data file and import script it
-# carries. A second run finds the table full and does nothing.
+# The image carries the schema, the data file and the import script, and its command loads them.
+# A second run finds the table full and does nothing.
 #
 # A Sync hook, so every sync runs it afresh: a plain Job that failed, before the database's
 # address or password reached this namespace, would stay failed. Its pod waits for
@@ -24,19 +24,15 @@ spec:
     spec:
       restartPolicy: Never
       securityContext:
-        # The postgres user the image creates.
-        runAsUser: 999
-        runAsGroup: 999
+        # The user the image creates.
+        runAsUser: 1000
+        runAsGroup: 1000
         runAsNonRoot: true
         seccompProfile:
           type: RuntimeDefault
       containers:
         - name: seed
           image: planespotter-db
-          command:
-            - sh
-            - -c
-            - psql -v ON_ERROR_STOP=1 -q -f /docker-entrypoint-initdb.d/01-init.sql && python3 /import.py
           # libpq's own variables, which psql and the import script both read: the host is the
           # Service postgres, the name the certificate carries, so verify-full once the
           # certificate is shown to carry it.

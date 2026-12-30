@@ -171,7 +171,7 @@ planespotter/
 ├── frontend/            # FastAPI + Jinja2 web UI
 │   └── tests/           # pytest test suite
 ├── adsb-sync/           # OpenSky → Redis sync service
-├── db-install/          # PostgreSQL with data import
+├── db-install/          # The database seed: OpenSky data, schema and import
 ├── kubernetes/          # Kubernetes Kustomize manifests
 ├── ai/                  # VCF overlay: the app and its model on VKS, its database on DSM
 ├── clusters/            # The VKS cluster and DSM database the lab's Argo CD applies

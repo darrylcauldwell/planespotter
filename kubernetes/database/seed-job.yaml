@@ -1,0 +1,49 @@
+# Loads the OpenSky aircraft data into the postgres Deployment's database, which starts empty. A
+# second run finds the table full and does nothing. A seed that starts before postgres accepts
+# connections fails, and the Job runs it again.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: postgres-seed
+  namespace: planespotter
+  labels:
+    app: postgres-seed
+    tier: database
+spec:
+  backoffLimit: 6
+  template:
+    metadata:
+      labels:
+        app: postgres-seed
+        tier: database
+    spec:
+      restartPolicy: Never
+      containers:
+      - name: seed
+        image: planespotter-db:latest
+        imagePullPolicy: IfNotPresent
+        env:
+        - name: PGHOST
+          value: postgres
+        - name: PGUSER
+          valueFrom:
+            configMapKeyRef:
+              name: postgres-config
+              key: POSTGRES_USER
+        - name: PGDATABASE
+          valueFrom:
+            configMapKeyRef:
+              name: postgres-config
+              key: POSTGRES_DB
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: postgres-secret
+              key: POSTGRES_PASSWORD
+        # The import holds the whole CSV in memory: 590 MiB at its peak in a local run.
+        resources:
+          requests:
+            cpu: 100m
+            memory: 768Mi
+          limits:
+            memory: 1Gi

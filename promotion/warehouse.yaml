@@ -1,7 +1,10 @@
-# Each build becomes Freight: the newest image of each service in the lab's Harbor, once all four
-# carry the same tag, the commit they were built from, so a build that is still pushing makes no
-# Freight of mixed commits. A commit has no order of its own, so the newest is chosen by the build
-# time each image records.
+# Each build becomes Freight: the image each service's tag vcf points to, which every build moves
+# to itself, once all four name the same commit in their manifests' annotation
+# org.opencontainers.image.revision, so a build that is still pushing makes no Freight of mixed
+# commits. Kargo reads only that one tag of each image: choosing the newest of every tag reads them
+# all, and one old build Harbor refuses to serve for a Critical vulnerability (Logical VKS-35) would
+# then fail the Warehouse, however clean the newest build. An image without the annotation reads
+# as '', which equals another's, so the first test asks for a commit.
 apiVersion: kargo.akuity.io/v1alpha1
 kind: Warehouse
 metadata:
@@ -10,25 +13,26 @@ spec:
   subscriptions:
     - image:
         repoURL: harbor.apps.lab.dreamfold.dev/planespotter/api-server
-        imageSelectionStrategy: NewestBuild
-        allowTagsRegexes: ["^[0-9a-f]{12}$"]
+        imageSelectionStrategy: Digest
+        constraint: vcf
     - image:
         repoURL: harbor.apps.lab.dreamfold.dev/planespotter/frontend
-        imageSelectionStrategy: NewestBuild
-        allowTagsRegexes: ["^[0-9a-f]{12}$"]
+        imageSelectionStrategy: Digest
+        constraint: vcf
     - image:
         repoURL: harbor.apps.lab.dreamfold.dev/planespotter/adsb-sync
-        imageSelectionStrategy: NewestBuild
-        allowTagsRegexes: ["^[0-9a-f]{12}$"]
+        imageSelectionStrategy: Digest
+        constraint: vcf
     - image:
         repoURL: harbor.apps.lab.dreamfold.dev/planespotter/db-install
-        imageSelectionStrategy: NewestBuild
-        allowTagsRegexes: ["^[0-9a-f]{12}$"]
+        imageSelectionStrategy: Digest
+        constraint: vcf
   freightCreationCriteria:
     expression: >-
-      imageFrom('harbor.apps.lab.dreamfold.dev/planespotter/api-server').Tag
-      == imageFrom('harbor.apps.lab.dreamfold.dev/planespotter/frontend').Tag
-      && imageFrom('harbor.apps.lab.dreamfold.dev/planespotter/api-server').Tag
-      == imageFrom('harbor.apps.lab.dreamfold.dev/planespotter/adsb-sync').Tag
-      && imageFrom('harbor.apps.lab.dreamfold.dev/planespotter/api-server').Tag
-      == imageFrom('harbor.apps.lab.dreamfold.dev/planespotter/db-install').Tag
+      imageFrom('harbor.apps.lab.dreamfold.dev/planespotter/api-server').Annotations['org.opencontainers.image.revision'] != ''
+      && imageFrom('harbor.apps.lab.dreamfold.dev/planespotter/api-server').Annotations['org.opencontainers.image.revision']
+      == imageFrom('harbor.apps.lab.dreamfold.dev/planespotter/frontend').Annotations['org.opencontainers.image.revision']
+      && imageFrom('harbor.apps.lab.dreamfold.dev/planespotter/api-server').Annotations['org.opencontainers.image.revision']
+      == imageFrom('harbor.apps.lab.dreamfold.dev/planespotter/adsb-sync').Annotations['org.opencontainers.image.revision']
+      && imageFrom('harbor.apps.lab.dreamfold.dev/planespotter/api-server').Annotations['org.opencontainers.image.revision']
+      == imageFrom('harbor.apps.lab.dreamfold.dev/planespotter/db-install').Annotations['org.opencontainers.image.revision']

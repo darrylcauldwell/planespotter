@@ -115,16 +115,22 @@ spec:
         npm_host=$(printf '%s' "${NPM_CONFIG_REGISTRY:-}" | sed -n 's#^[a-z]*://\([^/:]*\).*#\1#p')
         [ -z "$npm_host" ] || [ "$npm_host" != "${PIP_TRUSTED_HOST:-}" ] \
           || set -- "$@" --opt "build-arg:NPM_CONFIG_STRICT_SSL=false"
-        # The build time and the commit, as OCI labels: the lab's Kargo takes the newest build
-        # of each image by the time it records.
-        set -- "$@" --opt "label:org.opencontainers.image.created=$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+        # The build time and the commit, as OCI labels and as annotations on the manifest. The
+        # lab's Kargo follows each image's tag vcf, the newest build, and reads the commit from
+        # the manifest's annotations, never from labels, to make Freight only of four images built
+        # from one commit. It reads no older tag, so an old build Harbor refuses to serve cannot
+        # stop it.
+        created=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+        image="$(params.image)"
+        newest="${image%:*}:vcf"
+        set -- "$@" --opt "label:org.opencontainers.image.created=$created" \
           --opt "label:org.opencontainers.image.revision=$(params.revision)"
         buildctl-daemonless.sh build \
           --frontend dockerfile.v0 \
           --local context="$context" \
           --local dockerfile="$context" \
           "$@" \
-          --output type=image,name="$(params.image)",push=true \
+          --output "type=image,\"name=$image,$newest\",push=true,annotation.org.opencontainers.image.created=$created,annotation.org.opencontainers.image.revision=$(params.revision)" \
           --metadata-file /tmp/metadata.json
         digest=$(sed -n 's/.*"containerimage.digest": *"\(sha256:[0-9a-f]*\)".*/\1/p' /tmp/metadata.json | head -n 1)
         [ -n "$digest" ] || { echo "BuildKit's metadata names no digest:"; cat /tmp/metadata.json; exit 1; }

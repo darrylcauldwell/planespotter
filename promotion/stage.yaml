@@ -3,8 +3,9 @@
 # deploy, which Argo CD rolls out, and the promotion ends with the merge. Kargo watches no Argo CD
 # Application: the lab's Argo CD runs on the Supervisor, outside this cluster.
 #
-# A tag is a commit, which can look like a number, so it appears only inside longer strings: an
-# expression that is a whole field and looks like a number becomes one.
+# The commit is the revision annotation each image's manifest carries; the tag the Freight records
+# is vcf, which every build moves. A commit can look like a number, so it appears only inside
+# longer strings: an expression that is a whole field and looks like a number becomes one.
 apiVersion: kargo.akuity.io/v1alpha1
 kind: Stage
 metadata:
@@ -53,7 +54,7 @@ spec:
           as: commit
           config:
             path: ./src
-            message: "chore: images built from ${{ imageFrom(vars.registry + '/api-server').Tag }}"
+            message: "chore: images built from ${{ imageFrom(vars.registry + '/api-server').Annotations['org.opencontainers.image.revision'] }}"
         - uses: git-push
           as: push
           if: ${{ status('commit') != 'Skipped' }}
@@ -68,10 +69,10 @@ spec:
             provider: github
             sourceBranch: ${{ outputs.push.branch }}
             targetBranch: ${{ vars.branch }}
-            title: "Deploy the images built from ${{ imageFrom(vars.registry + '/api-server').Tag }}"
+            title: "Deploy the images built from ${{ imageFrom(vars.registry + '/api-server').Annotations['org.opencontainers.image.revision'] }}"
             description: >-
               Freight ${{ ctx.targetFreight.name }}, promoted to the Stage ${{ ctx.stage }} by Kargo: the
-              images the lab built from ${{ imageFrom(vars.registry + '/api-server').Tag }} and pushed to
+              images the lab built from ${{ imageFrom(vars.registry + '/api-server').Annotations['org.opencontainers.image.revision'] }} and pushed to
               ${{ vars.registry }}. Merging this deploys them: Argo CD rolls Planespotter out at these
               digests.
         - uses: git-wait-for-pr

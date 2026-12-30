@@ -9,10 +9,13 @@ them through a pull request:
    waits for a webhook.
 2. **Build.** The Tekton Pipeline `planespotter-images` builds the four images side by side with
    BuildKit, each from its own Dockerfile in its own copy of the commit, and pushes them to the
-   lab's Harbor, tagged with the commit's first 12 characters. A run claims no volume, so it
-   needs no storage class and its builds can run on different nodes.
-3. **Promote.** Kargo's Warehouse `planespotter` ([../promotion](../promotion)) makes each build
-   into Freight once all four images carry its commit. Promoting the Freight to the Stage `lab`,
+   lab's Harbor, tagged with the commit's first 12 characters and with `vcf`, which each build
+   moves to itself, and with the commit as the manifest's annotation
+   `org.opencontainers.image.revision`. A run claims no volume, so it needs no storage class and
+   its builds can run on different nodes.
+3. **Promote.** Kargo's Warehouse `planespotter` ([../promotion](../promotion)) follows each
+   image's `vcf` and makes the build into Freight once all four images' annotations name its
+   commit. Promoting the Freight to the Stage `lab`,
    by hand in Kargo's UI, pins the four digests in
    [../ai/kustomization.yaml](../ai/kustomization.yaml) on a branch from the head of `vcf` and
    opens a pull request for it. The lab has Kargo's promotion in place, so the pipeline's last

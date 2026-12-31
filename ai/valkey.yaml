@@ -13,6 +13,10 @@ metadata:
   annotations:
     # The kind arrives with the operator, which is installed apart from this directory.
     argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+    # Before the Deployments: the api-server and adsb-sync are healthy only once the cache answers,
+    # and Argo CD applies no later wave until this one is healthy, so in the same wave neither
+    # could ever come up.
+    argocd.argoproj.io/sync-wave: "-1"
 spec:
   valkeyVersion:
     name: valkey-9.1.3

@@ -21,7 +21,7 @@ h11==0.16.0
 httpcore==1.0.9
 httptools==0.9.0
 idna==3.20
-opentelemetry-api==1.45.1
+opentelemetry-api==1.45.2
 prometheus-client==0.26.0
 pydantic-core==2.50.1
 python-dotenv==1.2.4

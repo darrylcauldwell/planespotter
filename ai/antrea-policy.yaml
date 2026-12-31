@@ -160,3 +160,24 @@ spec:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: tanzu-for-valkey-on-kubernetes
+---
+# The cache's pod reads its configuration from the Kubernetes API when it starts, and the
+# default deny would drop that call ("dial tcp 10.112.0.1:443: i/o timeout"), leaving it in a
+# crash loop. toServices matches the Service's cluster address, as for the api-server.
+apiVersion: crd.antrea.io/v1beta1
+kind: NetworkPolicy
+metadata:
+  name: valkey-to-kubernetes-api
+spec:
+  tier: application
+  priority: 10
+  appliedTo:
+    - podSelector:
+        matchLabels:
+          app: valkey
+  egress:
+    - name: kubernetes-api
+      action: Allow
+      toServices:
+        - name: kubernetes
+          namespace: default

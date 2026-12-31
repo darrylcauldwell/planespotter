@@ -1,74 +1,38 @@
+# Updates arrive as pull requests into vcf, the branch the lab builds and the repository's default
+# branch: Dependabot reads this file only from the default branch, and opens security updates only
+# against it, so vcf is the default rather than the target of a target-branch. Merging one is a
+# build, gated by Harbor's scan, and promoting it through Kargo is the deploy.
+#
+# Daily, as a lab lives at most 14 days, with each ecosystem's updates grouped, so a merge is one
+# build to check rather than one per package. GitHub's default cooldown, three days for a new
+# release, holds version updates back but not security updates. The base images are pinned by
+# digest in each Dockerfile, so an image republished under its tag is an update. Not watched: the
+# frontend's npm build tools, which have no lockfile, and GitHub Actions, which the lab does not run.
 version: 2
 updates:
-  # Python dependencies for API server
   - package-ecosystem: "pip"
-    directory: "/api-server"
+    directories:
+      - "/api-server"
+      - "/frontend"
+      - "/adsb-sync"
     schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 5
+      interval: "daily"
+    groups:
+      python-packages:
+        patterns: ["*"]
     labels:
       - "dependencies"
-      - "api-server"
-
-  # Python dependencies for frontend
-  - package-ecosystem: "pip"
-    directory: "/frontend"
-    schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 5
-    labels:
-      - "dependencies"
-      - "frontend"
-
-  # Python dependencies for adsb-sync
-  - package-ecosystem: "pip"
-    directory: "/adsb-sync"
-    schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 5
-    labels:
-      - "dependencies"
-      - "adsb-sync"
-
-  # GitHub Actions
-  - package-ecosystem: "github-actions"
-    directory: "/"
-    schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 5
-    labels:
-      - "dependencies"
-      - "github-actions"
-
-  # Docker base images
-  - package-ecosystem: "docker"
-    directory: "/api-server"
-    schedule:
-      interval: "weekly"
-    labels:
-      - "dependencies"
-      - "docker"
 
   - package-ecosystem: "docker"
-    directory: "/frontend"
+    directories:
+      - "/api-server"
+      - "/frontend"
+      - "/adsb-sync"
+      - "/db-install"
     schedule:
-      interval: "weekly"
+      interval: "daily"
+    groups:
+      base-images:
+        patterns: ["*"]
     labels:
       - "dependencies"
-      - "docker"
-
-  - package-ecosystem: "docker"
-    directory: "/adsb-sync"
-    schedule:
-      interval: "weekly"
-    labels:
-      - "dependencies"
-      - "docker"
-
-  - package-ecosystem: "docker"
-    directory: "/db-install"
-    schedule:
-      interval: "weekly"
-    labels:
-      - "dependencies"
-      - "docker"

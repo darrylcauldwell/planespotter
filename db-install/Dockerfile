@@ -1,7 +1,7 @@
 # Not the postgres image: the seed needs psql and Python, not a server, and that image's gosu is
 # built on Go 1.24.6, whose crypto/tls flaw CVE-2025-68121 Harbor's scan reports as Critical
 # (Dec 2026); gosu's maintainer does not rebuild for a flaw in code gosu never calls.
-FROM python:3.13-slim AS builder
+FROM python:3.13-slim@sha256:8ecf205d1da0963036b80808e1d91b2a92c6eb305ecf9e663b5b4934e33d0f1f AS builder
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     gcc libc6-dev libpq-dev && \
@@ -15,7 +15,7 @@ ARG PIP_TRUSTED_HOST
 # and the libraries under it, from AlmaLinux 8, which Debian's updates never reach.
 RUN pip install --no-cache-dir --prefix=/install psycopg2 pandas
 
-FROM python:3.13-slim
+FROM python:3.13-slim@sha256:8ecf205d1da0963036b80808e1d91b2a92c6eb305ecf9e663b5b4934e33d0f1f
 
 LABEL org.opencontainers.image.source="https://github.com/darrylcauldwell/planespotter"
 LABEL org.opencontainers.image.title="planespotter-db-install"

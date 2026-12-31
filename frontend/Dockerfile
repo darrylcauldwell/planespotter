@@ -1,4 +1,4 @@
-FROM node:22-slim AS css-builder
+FROM node:22-slim@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae140044ed14b31e AS css-builder
 WORKDIR /build
 COPY package.json postcss.config.js ./
 # The package registry: a build on a network that blocks npm's passes its mirror, and false
@@ -10,7 +10,7 @@ COPY app/static/css/input.css app/static/css/input.css
 COPY app/templates/ app/templates/
 RUN npm run build:css
 
-FROM python:3.13-slim
+FROM python:3.13-slim@sha256:8ecf205d1da0963036b80808e1d91b2a92c6eb305ecf9e663b5b4934e33d0f1f
 
 LABEL org.opencontainers.image.source="https://github.com/darrylcauldwell/planespotter"
 LABEL org.opencontainers.image.title="planespotter-frontend"
